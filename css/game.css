@@ -1,0 +1,803 @@
+/* ============================================================
+   長青牙醫聯盟《聖誕好運派對》— 沉浸式全螢幕手遊視覺設計
+   ============================================================ */
+
+body.game-page {
+  margin: 0;
+  min-height: 100dvh;
+  background: #130b0a;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 手機滿版、桌機鎖定 9:16 質感手遊視窗 */
+.game-viewport {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  max-width: 480px;
+  max-height: 920px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 25%, rgba(255, 224, 150, 0.25), transparent 55%),
+    linear-gradient(180deg, #1b0f12 0%, #3a141c 48%, #1a3326 100%);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.72);
+}
+
+@media (min-width: 520px) {
+  .game-viewport {
+    height: min(94dvh, 860px);
+    width: calc(min(94dvh, 860px) * 9 / 16);
+    border-radius: 28px;
+    border: 2px solid rgba(246, 206, 120, 0.35);
+  }
+}
+
+/* 自訂手繪聖誕背景圖層 */
+.stage-bg {
+  position: absolute;
+  inset: 0;
+  background-image: url("../assets/bg-christmas-stage.jpg");
+  background-size: cover;
+  background-position: center;
+  z-index: 0;
+  transition: transform 0.8s ease, filter 0.6s ease;
+}
+
+.stage-bg.dimmed {
+  filter: brightness(0.72) blur(2px);
+  transform: scale(1.04);
+}
+
+/* 暗角柔光漸層，確保前景文字與禮盒永遠清晰立體 */
+.stage-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 45%, transparent 25%, rgba(16, 8, 8, 0.55) 100%),
+    linear-gradient(180deg, rgba(18, 9, 10, 0.52) 0%, transparent 24%, transparent 72%, rgba(15, 10, 10, 0.72) 100%);
+}
+
+/* 全螢幕雪花＋星塵＋紙花 Canvas */
+#fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 30;
+}
+
+/* 頂部懸浮遊戲 HUD（極簡不搶戲） */
+.game-hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: 0.9rem 1rem 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hud-clinic-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.36rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(20, 12, 12, 0.56);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(246, 211, 134, 0.45);
+  color: #fff6e3;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.hud-actions {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.hud-icon-btn {
+  appearance: none;
+  border: 1px solid rgba(246, 211, 134, 0.5);
+  background: rgba(20, 12, 12, 0.56);
+  backdrop-filter: blur(8px);
+  color: #ffe8b0;
+  border-radius: 999px;
+  padding: 0.38rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.hud-icon-btn:active {
+  transform: scale(0.94);
+}
+
+/* 狀態浮動橫幅（暫停／測試模式） */
+.hud-status-banner {
+  position: absolute;
+  top: 3.5rem;
+  left: 1rem;
+  right: 1rem;
+  z-index: 22;
+  padding: 0.55rem 0.9rem;
+  border-radius: 14px;
+  text-align: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+
+.hud-status-banner.paused {
+  background: rgba(153, 27, 27, 0.9);
+  color: #fff;
+  border: 1px solid rgba(254, 202, 202, 0.6);
+}
+
+.hud-status-banner.test {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  background: rgba(42, 20, 72, 0.38);
+  color: rgba(255, 252, 255, 0.92);
+  border: 1px solid rgba(235, 222, 255, 0.32);
+  font-size: 0.75rem;
+  backdrop-filter: blur(6px);
+}
+
+/* 共用場景層 */
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4.5rem 1.25rem 2rem;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.scene[hidden] {
+  display: none !important;
+}
+
+/* ============================================================
+   場景 1：沉浸式聖誕開場畫面 (TITLE)
+   ============================================================ */
+.title-crest {
+  text-align: center;
+  margin-top: 1.2rem;
+  animation: gentleFloat 3.6s ease-in-out infinite;
+}
+
+.title-brand {
+  display: inline-block;
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #ffe5a3;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+  margin-bottom: 0.35rem;
+}
+
+.title-logo {
+  margin: 0;
+  font-size: clamp(2.2rem, 9vw, 2.85rem);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  background: linear-gradient(180deg, #fffdf5 0%, #ffe094 52%, #e6a23c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 14px rgba(95, 16, 24, 0.85));
+}
+
+.title-sub {
+  margin: 0.55rem 0 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #fff3de;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+  letter-spacing: 0.08em;
+}
+
+.title-hero-gift {
+  position: relative;
+  width: 170px;
+  height: 170px;
+  display: grid;
+  place-items: center;
+  animation: heroGiftBob 2.8s ease-in-out infinite;
+}
+
+.title-hero-glow {
+  position: absolute;
+  inset: -24px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 214, 102, 0.55) 0%, rgba(255, 180, 70, 0.15) 45%, transparent 72%);
+  animation: pulseGlow 2.4s ease-in-out infinite;
+}
+
+.title-cta-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.4rem;
+}
+
+.btn-game-start {
+  position: relative;
+  overflow: hidden;
+  width: min(86%, 300px);
+  padding: 1.05rem 1.8rem;
+  border: 2px solid #ffe49e;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e03546 0%, #a51626 100%);
+  color: #fffdf8;
+  font-size: 1.18rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  box-shadow:
+    0 10px 28px rgba(165, 22, 38, 0.55),
+    0 0 24px rgba(255, 214, 102, 0.35),
+    inset 0 2px 4px rgba(255, 255, 255, 0.4);
+  transition: transform 0.18s ease;
+}
+
+.btn-game-start::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: -60%;
+  width: 45%;
+  height: 140%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: skewX(-24deg);
+  animation: shimmerSweep 2.6s ease-in-out infinite;
+}
+
+.btn-game-start:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.btn-game-start:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.title-period {
+  font-size: 0.8rem;
+  color: rgba(255, 240, 215, 0.88);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
+/* ============================================================
+   場景 2：神秘禮盒洗牌與挑選舞台 (PICK)
+   ============================================================ */
+.stage-prompt {
+  text-align: center;
+  margin-top: 0.5rem;
+}
+
+.stage-prompt h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #fff6df;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.78);
+  letter-spacing: 0.04em;
+}
+
+.stage-prompt p {
+  margin: 0.3rem 0 0;
+  font-size: 0.88rem;
+  color: #fde3a7;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+}
+
+.mystery-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.1rem;
+  margin: auto 0;
+  padding: 0.4rem;
+}
+
+.mystery-box {
+  appearance: none;
+  border: none;
+  background: radial-gradient(circle at 50% 60%, rgba(255, 224, 140, 0.22), transparent 68%);
+  border-radius: 24px;
+  padding: 0.9rem 0.4rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, filter 0.25s ease;
+}
+
+.mystery-box:hover:not(:disabled) {
+  transform: translateY(-8px) scale(1.04);
+}
+
+.mystery-box:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.mystery-box.shuffling {
+  animation: shuffleDance 0.42s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.mystery-box.fade-out {
+  opacity: 0;
+  transform: scale(0.65);
+  pointer-events: none;
+}
+
+.gift-svg-wrap {
+  position: relative;
+  width: 122px;
+  height: 122px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45));
+  animation: gentleFloat 3s ease-in-out infinite;
+}
+
+.mystery-box:nth-child(2) .gift-svg-wrap { animation-delay: 0.45s; }
+.mystery-box:nth-child(3) .gift-svg-wrap { animation-delay: 0.9s; }
+.mystery-box:nth-child(4) .gift-svg-wrap { animation-delay: 1.35s; }
+
+.mystery-q-badge {
+  position: absolute;
+  bottom: 10px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fff5cc, #e8a735);
+  color: #7a1420;
+  font-size: 1rem;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  border: 2px solid #fffdf5;
+}
+
+.mystery-tag {
+  padding: 0.26rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(20, 12, 12, 0.62);
+  border: 1px solid rgba(255, 224, 148, 0.45);
+  color: #fff6df;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+/* ============================================================
+   場景 3：連點 3 下拆開聖誕緞帶 (UNBOX)
+   ============================================================ */
+.unbox-stage {
+  justify-content: center;
+  gap: 1.2rem;
+}
+
+.unbox-hero-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+  width: 230px;
+  height: 230px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.unbox-aura {
+  position: absolute;
+  inset: -36px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 218, 117, 0.65) 0%, rgba(255, 166, 61, 0.2) 48%, transparent 72%);
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.unbox-gift-svg {
+  position: relative;
+  z-index: 2;
+  width: 205px;
+  height: 205px;
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.55));
+  transition: transform 0.16s ease;
+}
+
+.unbox-gift-svg .gift-lid {
+  transform-origin: 60px 44px;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.unbox-hero-btn.tap-1 .unbox-gift-svg {
+  animation: hardShake 0.36s ease;
+}
+
+.unbox-hero-btn.tap-2 .unbox-gift-svg {
+  animation: hardShake 0.36s ease;
+}
+
+.unbox-hero-btn.tap-2 .gift-lid {
+  transform: translateY(-9px) rotate(-6deg);
+}
+
+.unbox-hero-btn.pop-open .gift-lid {
+  transform: translateY(-58px) rotate(-24deg) scale(1.06);
+  opacity: 0;
+}
+
+.unbox-hero-btn.pop-open .unbox-aura {
+  transform: scale(2.4);
+  opacity: 1;
+}
+
+.unbox-meter {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.meter-star {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  border: 2px solid rgba(255, 224, 148, 0.45);
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+  color: rgba(255, 255, 255, 0.35);
+  transition: transform 0.25s ease, background-color 0.25s ease;
+}
+
+.meter-star.lit {
+  background: linear-gradient(135deg, #fff2b2, #f5b027);
+  color: #8c1723;
+  border-color: #fff;
+  transform: scale(1.18);
+  box-shadow: 0 0 18px rgba(255, 214, 102, 0.85);
+}
+
+.unbox-tip {
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: #fff6df;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.85);
+  animation: pulseTip 1.3s ease-in-out infinite;
+}
+
+/* 全螢幕白金閃光轉場 */
+.flash-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+  background: radial-gradient(circle, #fffdf0 0%, #ffe08a 55%, transparent 100%);
+  opacity: 0;
+  transition: opacity 0.32s ease;
+}
+
+.flash-overlay.burst {
+  opacity: 0.95;
+}
+
+/* ============================================================
+   場景 4：華麗 SSR 開獎與領獎憑證 (REVEAL)
+   ============================================================ */
+.reveal-scene {
+  justify-content: center;
+  padding-top: 4rem;
+  padding-bottom: 1.4rem;
+  overflow-y: auto;
+}
+
+.sunburst-bg {
+  position: absolute;
+  width: 560px;
+  height: 560px;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 224, 130, 0.18) 0deg 14deg,
+    transparent 14deg 28deg
+  );
+  border-radius: 50%;
+  pointer-events: none;
+  animation: slowSpin 24s linear infinite;
+  z-index: 0;
+}
+
+.reveal-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  background: linear-gradient(180deg, rgba(255, 252, 245, 0.97) 0%, rgba(253, 243, 226, 0.97) 100%);
+  border: 2.5px solid #e6b24c;
+  border-radius: 26px;
+  padding: 1.35rem 1.2rem 1.2rem;
+  text-align: center;
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.55),
+    0 0 36px rgba(255, 214, 102, 0.35);
+  animation: cardPopIn 0.55s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.reveal-card.redeemed {
+  border-color: #4ade80;
+  background: linear-gradient(180deg, #f8fff9, #ecfdf3);
+}
+
+.reveal-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 1.05rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #cf2438, #921423);
+  color: #fff8e6;
+  font-size: 0.86rem;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(146, 20, 35, 0.35);
+  margin-bottom: 0.65rem;
+}
+
+.reveal-photo-frame {
+  width: 158px;
+  height: 158px;
+  margin: 0.25rem auto 0.75rem;
+  border-radius: 20px;
+  background: #fff;
+  border: 3px solid #f0c975;
+  box-shadow: 0 10px 24px rgba(135, 22, 37, 0.16);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 6px;
+}
+
+.reveal-prize-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 14px;
+}
+
+.consolation-icon {
+  font-size: 3.1rem;
+  line-height: 1;
+}
+
+.reveal-prize-name {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: #8f1422;
+  line-height: 1.2;
+}
+
+.reveal-gift-name {
+  margin: 0.25rem 0 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #1e563f;
+}
+
+.reveal-desc {
+  margin: 0.35rem 0 0.85rem;
+  font-size: 0.84rem;
+  color: #6b574e;
+}
+
+/* 極簡防截圖核銷條 */
+.voucher-compact {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1.5px dashed rgba(178, 34, 52, 0.3);
+  border-radius: 16px;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.voucher-compact-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.voucher-compact-sub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #16523a;
+}
+
+.voucher-redeemed-stamp {
+  margin-top: 0.2rem;
+  padding: 0.38rem 0.6rem;
+  border-radius: 10px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #16a34a;
+  animation: pulseDot 1.1s ease-in-out infinite;
+}
+
+.voucher-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.02rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #8f1422;
+}
+
+.redeem-hint {
+  margin: 0.45rem 0 0;
+  font-size: 0.78rem;
+  color: #6b574e;
+  line-height: 1.4;
+}
+
+.reveal-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.test-reset-btn {
+  margin-left: 0.45rem;
+  padding: 0.16rem 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.pin-input {
+  width: 100%;
+  padding: 0.8rem 1rem;
+  border: 2px solid #e2d5c8;
+  border-radius: var(--radius-md);
+  font-size: 1.35rem;
+  text-align: center;
+  letter-spacing: 0.45em;
+  font-weight: 800;
+}
+
+.pin-input:focus {
+  outline: none;
+  border-color: var(--crimson);
+}
+
+.error-text {
+  color: #b91c1c;
+  font-size: 0.86rem;
+  font-weight: 700;
+  min-height: 1.3em;
+  margin: 0.5rem 0 0;
+}
+
+/* 海報彈窗樣式 */
+.poster-dialog {
+  max-width: min(94vw, 520px);
+}
+
+.poster-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 14px;
+}
+
+/* 動畫定義 */
+@keyframes gentleFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+@keyframes heroGiftBob {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-10px) scale(1.03); }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.65; transform: scale(0.95); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+@keyframes shimmerSweep {
+  0% { left: -65%; }
+  45%, 100% { left: 135%; }
+}
+
+@keyframes shuffleDance {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(12px, -10px) rotate(8deg); }
+  50% { transform: translate(-12px, 8px) rotate(-8deg); }
+  75% { transform: translate(8px, 6px) rotate(5deg); }
+}
+
+@keyframes hardShake {
+  0% { transform: scale(1) rotate(0deg); }
+  20% { transform: scale(1.1) rotate(-11deg); }
+  45% { transform: scale(1.12) rotate(11deg); }
+  70% { transform: scale(1.08) rotate(-7deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes pulseTip {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(1.05); opacity: 1; }
+}
+
+@keyframes slowSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes cardPopIn {
+  0% { opacity: 0; transform: scale(0.72) translateY(28px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.75); }
+}

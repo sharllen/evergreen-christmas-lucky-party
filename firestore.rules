@@ -1,0 +1,365 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model / 資料結構說明
+    // ===============================================================
+    //
+    // Collection: clinics/{clinicId}
+    // Document ID: 分院代碼（僅限小寫英文、數字與連字號，例如 evergreen-demo）
+    // Fields:
+    //   - clinicId: string (required, immutable, == clinicId, 1..64 chars)
+    //   - clinicName: string (required, 1..60 chars) - 分院名稱
+    //   - eventTitle: string (required, 1..60 chars) - 活動標題
+    //   - eventSubtitle: string (required, 0..120 chars) - 活動副標題
+    //   - eventPeriodText: string (required, 0..60 chars) - 活動期間文字
+    //   - eventStartAt: string (optional, '' or YYYY-MM-DDTHH:mm, <= 30 chars) - 活動開始時間
+    //   - eventEndAt: string (optional, '' or YYYY-MM-DDTHH:mm, <= 30 chars) - 活動結束時間
+    //   - isPaused: bool (required) - 是否暫停活動
+    //   - testMode: bool (required) - 是否開啟測試模式
+    //   - deviceMode: string (required, 'mobile' | 'tablet') - 裝置模式
+    //   - staffPin: string (required, 4..8 digits) - 櫃檯人員核銷暗碼
+    //   - lastPrizeId: string (required, '' | 'p1' | 'p2' | 'p3' | 'p4') - 上一位抽中獎項
+    //   - totalDraws: int (required, >= 0) - 累積抽獎次數
+    //   - prizes: map (required, keys: p1, p2, p3, p4) - 四大獎項設定與庫存
+    //   - consolation: map (required, keys: id, badge, name, giftName, desc) - 暖心祝福禮
+    //   - createdAt: timestamp (required, immutable) - 建立時間
+    //   - updatedAt: timestamp (required) - 最後更新時間
+    //
+    // Collection: clinics/{clinicId}/claims/{claimId}
+    // Document ID: 領獎編號（格式 XMAS-XXXXXX）
+    // Fields:
+    //   - claimId: string (required, immutable, == claimId)
+    //   - clinicId: string (required, immutable, == clinicId)
+    //   - clinicName: string (required, immutable, 1..60 chars)
+    //   - boxIndex: int (required, immutable, 0..3) - 玩家選擇的禮盒編號
+    //   - prizeId: string (required, immutable, 'p1'|'p2'|'p3'|'p4'|'consolation')
+    //   - prizeBadge: string (required, immutable, 0..20 chars)
+    //   - prizeName: string (required, immutable, 1..60 chars)
+    //   - giftName: string (required, immutable, 1..100 chars)
+    //   - prizeDesc: string (required, immutable, 0..200 chars)
+    //   - isConsolation: bool (required, immutable)
+    //   - status: string (required, 'unclaimed' | 'redeemed') - 核銷狀態（單向不可逆）
+    //   - drawnDate: string (required, immutable, YYYY-MM-DD) - 抽獎日期
+    //   - drawnAt: timestamp (required, immutable, == request.time on create)
+    //   - redeemedAt: timestamp or null (required) - 核銷時間
+    //   - redeemedNote: string (required, 0..50 chars) - 核銷備註
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions / 共用權限與型別驗證函式
+    // ===============================================================
+
+    // 檢查是否已登入 Firebase Auth
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // 檢查是否為後台管理員（由 Firebase Auth Email/密碼 登入）
+    // 注意：請在 Firebase Console 僅手動建立內部管理員帳號，勿開放外部自行註冊
+    function isAdmin() {
+      return isAuthenticated() &&
+             request.auth.token.email != null &&
+             request.auth.token.email is string &&
+             request.auth.token.email.size() > 0;
+    }
+
+    // 驗證字串型別與長度範圍（防止 1MB 超大字串攻擊）
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // 驗證 YYYY-MM-DD 日期格式（允許空字串代表不限日期）
+    function isValidOptionalDate(val) {
+      return val is string && (val == '' || val.matches('^\\d{4}-\\d{2}-\\d{2}$'));
+    }
+
+    // 驗證必填 YYYY-MM-DD 日期格式
+    function isValidDate(val) {
+      return val is string && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // 驗證選填的活動起訖時間欄位（可省略以相容舊文件，或為空字串 / YYYY-MM-DDTHH:mm，最長 30 字元）
+    function isValidOptionalDateTimeField(data, field) {
+      return !(field in data) ||
+             (
+               data[field] is string &&
+               data[field].size() <= 30 &&
+               (data[field] == '' || data[field].matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$'))
+             );
+    }
+
+    // 驗證不可變更欄位（更新時禁止修改）
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators / 資料結構驗證函式（create 與 update 皆須通過）
+    // ===============================================================
+
+    // 驗證單一獎項物件（p1 ~ p4）的欄位與型別
+    function isValidPrize(prize, expectedId) {
+      return prize is map &&
+             prize.keys().hasAll([
+               'id', 'order', 'badge', 'name', 'giftName', 'desc',
+               'total', 'remaining', 'weight', 'startDate', 'endDate',
+               'dailyLimit', 'allowFinalDayCatchup', 'dailyDrawn'
+             ]) &&
+             prize.keys().hasOnly([
+               'id', 'order', 'badge', 'name', 'giftName', 'desc',
+               'total', 'remaining', 'weight', 'startDate', 'endDate',
+               'dailyLimit', 'allowFinalDayCatchup', 'dailyDrawn'
+             ]) &&
+             prize.id == expectedId &&
+             prize.order is int && prize.order >= 1 && prize.order <= 4 &&
+             isValidString(prize.badge, 0, 20) &&
+             isValidString(prize.name, 1, 60) &&
+             isValidString(prize.giftName, 1, 100) &&
+             isValidString(prize.desc, 0, 200) &&
+             prize.total is int && prize.total >= 0 && prize.total <= 100000 &&
+             prize.remaining is int && prize.remaining >= 0 && prize.remaining <= 100000 &&
+             prize.weight is int && prize.weight >= 1 && prize.weight <= 10000 &&
+             isValidOptionalDate(prize.startDate) &&
+             isValidOptionalDate(prize.endDate) &&
+             prize.dailyLimit is int && prize.dailyLimit >= 0 && prize.dailyLimit <= 100000 &&
+             prize.allowFinalDayCatchup is bool &&
+             prize.dailyDrawn is map && prize.dailyDrawn.size() <= 60;
+    }
+
+    // 驗證暖心祝福禮（consolation）物件
+    function isValidConsolation(c) {
+      return c is map &&
+             c.keys().hasAll(['id', 'badge', 'name', 'giftName', 'desc']) &&
+             c.keys().hasOnly(['id', 'badge', 'name', 'giftName', 'desc']) &&
+             c.id == 'consolation' &&
+             isValidString(c.badge, 0, 20) &&
+             isValidString(c.name, 1, 60) &&
+             isValidString(c.giftName, 1, 100) &&
+             isValidString(c.desc, 0, 200);
+    }
+
+    // 驗證分院主文件（clinics/{clinicId}）完整結構
+    function isValidClinic(data, clinicId) {
+      return clinicId.matches('^[a-z0-9-]+$') &&
+             clinicId.size() >= 1 && clinicId.size() <= 64 &&
+             data.keys().hasAll([
+               'clinicId', 'clinicName', 'eventTitle', 'eventSubtitle',
+               'eventPeriodText', 'isPaused', 'testMode', 'deviceMode',
+               'staffPin', 'lastPrizeId', 'totalDraws', 'prizes',
+               'consolation', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'clinicId', 'clinicName', 'eventTitle', 'eventSubtitle',
+               'eventPeriodText', 'eventStartAt', 'eventEndAt',
+               'isPaused', 'testMode', 'deviceMode',
+               'staffPin', 'lastPrizeId', 'totalDraws', 'prizes',
+               'consolation', 'createdAt', 'updatedAt'
+             ]) &&
+             data.clinicId == clinicId &&
+             isValidString(data.clinicName, 1, 60) &&
+             isValidString(data.eventTitle, 1, 60) &&
+             isValidString(data.eventSubtitle, 0, 120) &&
+             isValidString(data.eventPeriodText, 0, 60) &&
+             isValidOptionalDateTimeField(data, 'eventStartAt') &&
+             isValidOptionalDateTimeField(data, 'eventEndAt') &&
+             data.isPaused is bool &&
+             data.testMode is bool &&
+             data.deviceMode in ['mobile', 'tablet'] &&
+             data.staffPin is string && data.staffPin.matches('^\\d{4,8}$') &&
+             data.lastPrizeId in ['', 'p1', 'p2', 'p3', 'p4'] &&
+             data.totalDraws is int && data.totalDraws >= 0 && data.totalDraws <= 1000000 &&
+             data.prizes is map &&
+             data.prizes.keys().hasAll(['p1', 'p2', 'p3', 'p4']) &&
+             data.prizes.keys().hasOnly(['p1', 'p2', 'p3', 'p4']) &&
+             isValidPrize(data.prizes.p1, 'p1') &&
+             isValidPrize(data.prizes.p2, 'p2') &&
+             isValidPrize(data.prizes.p3, 'p3') &&
+             isValidPrize(data.prizes.p4, 'p4') &&
+             isValidConsolation(data.consolation) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // 驗證單一獎項在玩家抽獎時：只允許 remaining 減 1（不可為負）且 dailyDrawn 新增/更新單一日期
+    function isValidSinglePrizeDecrement(oldPrize, newPrize) {
+      let prizeDiff = newPrize.diff(oldPrize);
+      let dailyDiff = newPrize.dailyDrawn.diff(oldPrize.dailyDrawn);
+      return prizeDiff.affectedKeys().hasOnly(['remaining', 'dailyDrawn']) &&
+             oldPrize.remaining is int &&
+             newPrize.remaining is int &&
+             newPrize.remaining == oldPrize.remaining - 1 &&
+             newPrize.remaining >= 0 &&
+             dailyDiff.affectedKeys().size() == 1 &&
+             dailyDiff.removedKeys().size() == 0;
+    }
+
+    // 驗證未登入玩家抽獎對分院文件的原子更新：
+    // 1. 活動未暫停（isPaused == false）
+    // 2. totalDraws 必須剛好 +1、updatedAt 必須為伺服器時間
+    // 3. 禁止竄改任何分院設定（名稱、活動起訖時間、暗碼、模式、權重、總數、日期區間、每日上限等）
+    // 4. 若抽中實體獎項，僅允許單一獎項（p1~p4）庫存 -1 且同步更新 lastPrizeId
+    function isValidPlayerClinicUpdate() {
+      let changedTopKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let prizesUnchanged = request.resource.data.prizes == resource.data.prizes;
+      let pid = request.resource.data.lastPrizeId;
+      let changedPrizeKeys = request.resource.data.prizes.diff(resource.data.prizes).affectedKeys();
+
+      return resource.data.isPaused == false &&
+             changedTopKeys.hasOnly(['totalDraws', 'updatedAt', 'lastPrizeId', 'prizes']) &&
+             request.resource.data.totalDraws == resource.data.totalDraws + 1 &&
+             request.resource.data.updatedAt == request.time &&
+             (
+               // 情況 A：抽中暖心祝福禮（不扣任何獎項庫存、不改 lastPrizeId）
+               (prizesUnchanged && request.resource.data.lastPrizeId == resource.data.lastPrizeId) ||
+               // 情況 B：抽中 p1~p4 之一（僅該單一獎項庫存 -1，其餘三個獎項完全不變）
+               (
+                 !prizesUnchanged &&
+                 pid in ['p1', 'p2', 'p3', 'p4'] &&
+                 changedPrizeKeys.hasOnly([pid]) &&
+                 changedPrizeKeys.size() == 1 &&
+                 isValidSinglePrizeDecrement(resource.data.prizes[pid], request.resource.data.prizes[pid])
+               )
+             );
+    }
+
+    // 驗證領獎核銷憑證（clinics/{clinicId}/claims/{claimId}）完整結構
+    function isValidClaim(data, clinicId, claimId) {
+      return claimId.matches('^XMAS-[A-Z0-9]{6}$') &&
+             data.keys().hasAll([
+               'claimId', 'clinicId', 'clinicName', 'boxIndex', 'prizeId',
+               'prizeBadge', 'prizeName', 'giftName', 'prizeDesc',
+               'isConsolation', 'status', 'drawnDate', 'drawnAt',
+               'redeemedAt', 'redeemedNote'
+             ]) &&
+             data.keys().hasOnly([
+               'claimId', 'clinicId', 'clinicName', 'boxIndex', 'prizeId',
+               'prizeBadge', 'prizeName', 'giftName', 'prizeDesc',
+               'isConsolation', 'status', 'drawnDate', 'drawnAt',
+               'redeemedAt', 'redeemedNote'
+             ]) &&
+             data.claimId == claimId &&
+             data.clinicId == clinicId &&
+             isValidString(data.clinicName, 1, 60) &&
+             data.boxIndex is int && data.boxIndex >= 0 && data.boxIndex <= 3 &&
+             data.prizeId in ['p1', 'p2', 'p3', 'p4', 'consolation'] &&
+             isValidString(data.prizeBadge, 0, 20) &&
+             isValidString(data.prizeName, 1, 60) &&
+             isValidString(data.giftName, 1, 100) &&
+             isValidString(data.prizeDesc, 0, 200) &&
+             data.isConsolation is bool &&
+             data.isConsolation == (data.prizeId == 'consolation') &&
+             data.status in ['unclaimed', 'redeemed'] &&
+             isValidDate(data.drawnDate) &&
+             data.drawnAt is timestamp &&
+             (
+               (data.status == 'unclaimed' && data.redeemedAt == null) ||
+               (data.status == 'redeemed' && data.redeemedAt is timestamp)
+             ) &&
+             isValidString(data.redeemedNote, 0, 50);
+    }
+
+    // 驗證未登入玩家建立領獎憑證時，與分院文件的原子交易一致性（防止偽造中獎券）
+    function isValidPlayerClaimAtomicWithClinic(clinicPath) {
+      let beforeClinic = get(clinicPath).data;
+      let afterClinic = getAfter(clinicPath).data;
+      let pid = request.resource.data.prizeId;
+
+      return beforeClinic.isPaused == false &&
+             afterClinic.totalDraws == beforeClinic.totalDraws + 1 &&
+             (
+               pid == 'consolation' ||
+               (
+                 pid in ['p1', 'p2', 'p3', 'p4'] &&
+                 afterClinic.prizes[pid].remaining == beforeClinic.prizes[pid].remaining - 1
+               )
+             );
+    }
+
+    // 驗證未登入玩家建立領獎憑證：
+    // 1. 所屬分院必須存在且未暫停
+    // 2. 初始狀態必須為未領取（unclaimed）、drawnAt 為伺服器時間
+    // 3. 必須與分院 totalDraws +1（及實體獎項庫存 -1）在同一筆原子交易內完成
+    function isValidPlayerClaimCreate(clinicId) {
+      let clinicPath = /databases/$(database)/documents/clinics/$(clinicId);
+
+      return request.resource.data.status == 'unclaimed' &&
+             request.resource.data.redeemedAt == null &&
+             request.resource.data.redeemedNote == '' &&
+             request.resource.data.drawnAt == request.time &&
+             exists(clinicPath) &&
+             isValidPlayerClaimAtomicWithClinic(clinicPath);
+    }
+
+    // 驗證現場核銷更新：僅允許由 unclaimed 單向改為 redeemed，且不得修改其他任何欄位
+    function isValidPlayerClaimRedeem() {
+      return resource.data.status == 'unclaimed' &&
+             request.resource.data.status == 'redeemed' &&
+             request.resource.data.redeemedAt == request.time &&
+             request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'redeemedAt', 'redeemedNote']);
+    }
+
+    // ===============================================================
+    // Collection Rules / 集合權限規則
+    // ===============================================================
+
+    // 1. 分院活動設定與庫存：clinics/{clinicId}
+    match /clinics/{clinicId} {
+      // 單筆讀取：開放玩家掃描 QR Code 載入該分院活動頁
+      allow get: if true;
+
+      // 清單查詢：僅限後台管理員（防止外部爬取所有分院清單與暗碼）
+      allow list: if isAdmin();
+
+      // 新增分院：僅限後台管理員，且必須符合完整資料結構
+      allow create: if isAdmin() &&
+                       isValidClinic(request.resource.data, clinicId);
+
+      // 更新分院：
+      // - 管理員可調整庫存、權重、暫停開關、暗碼等（不得修改 clinicId 與 createdAt）
+      // - 未登入玩家僅能在抽獎交易中，依嚴格規則遞增 totalDraws 與單一獎項扣庫存
+      allow update: if isValidClinic(request.resource.data, clinicId) &&
+                       areImmutableFieldsUnchanged(['clinicId', 'createdAt']) &&
+                       (isAdmin() || isValidPlayerClinicUpdate());
+
+      // 刪除分院：僅限後台管理員
+      allow delete: if isAdmin();
+
+      // 2. 領獎核銷憑證：clinics/{clinicId}/claims/{claimId}
+      match /claims/{claimId} {
+        // 單筆讀取：開放玩家憑自己的領獎編號查看憑證與即時核銷狀態
+        allow get: if true;
+
+        // 清單查詢：僅限後台管理員（防止外部爬取所有中獎紀錄）
+        allow list: if isAdmin();
+
+        // 建立憑證：管理員或未登入玩家在合法抽獎交易中建立
+        allow create: if isValidClaim(request.resource.data, clinicId, claimId) &&
+                         (isAdmin() || isValidPlayerClaimCreate(clinicId));
+
+        // 更新憑證（核銷）：
+        // - 禁止修改任何抽獎原始欄位（編號、獎項、時間等）
+        // - 玩家端僅允許由 unclaimed 單向轉為 redeemed
+        allow update: if isValidClaim(request.resource.data, clinicId, claimId) &&
+                         areImmutableFieldsUnchanged([
+                           'claimId', 'clinicId', 'clinicName', 'boxIndex',
+                           'prizeId', 'prizeBadge', 'prizeName', 'giftName',
+                           'prizeDesc', 'isConsolation', 'drawnDate', 'drawnAt'
+                         ]) &&
+                         (isAdmin() || isValidPlayerClaimRedeem());
+
+        // 刪除憑證：僅限後台管理員
+        allow delete: if isAdmin();
+      }
+    }
+
+    // 預設拒絕所有未明確定義的路徑（Default Deny）
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

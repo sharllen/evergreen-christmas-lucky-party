@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>長青牙醫聯盟｜聖誕好運派對・管理者後台</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body class="admin-page">
+  <main class="admin-shell">
+    <!-- 登入驗證區 -->
+    <section id="login-section" class="card login-card">
+      <div style="text-align:center; margin-bottom:1.1rem;">
+        <div class="badge badge-active" style="margin-bottom:0.5rem;">🎄 長青牙醫聯盟</div>
+        <h1 style="margin:0; font-size:1.4rem; color:var(--evergreen);">聖誕好運派對・管理者後台</h1>
+        <p style="margin:0.35rem 0 0; font-size:0.86rem; color:var(--ink-muted);">管理各分院庫存、機率規則、QR Code 與領獎核銷</p>
+      </div>
+
+      <!-- 測試模式快速密碼登入（方便目前測試階段直接使用） -->
+      <form id="passcode-login-form">
+        <div class="form-group">
+          <label for="quick-passcode">快速管理密碼（測試階段適用，預設 2026）</label>
+          <input id="quick-passcode" class="form-control" type="password" autocomplete="current-password" placeholder="請輸入管理密碼" required>
+        </div>
+        <button type="submit" class="btn btn-green" style="width:100%;">🔓 進入管理者後台</button>
+      </form>
+
+      <div class="divider-or">正式上線後請改用管理員帳號登入</div>
+
+      <!-- 正式上線版：Firebase Auth Email / 密碼登入 -->
+      <form id="firebase-login-form">
+        <div class="form-group">
+          <label for="admin-email">管理員 Email（Firebase Auth）</label>
+          <input id="admin-email" class="form-control" type="email" autocomplete="username" placeholder="admin@evergreen.com" required>
+        </div>
+        <div class="form-group">
+          <label for="admin-password">管理員密碼</label>
+          <input id="admin-password" class="form-control" type="password" autocomplete="current-password" placeholder="請輸入密碼" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">🔐 正式管理員登入</button>
+      </form>
+
+      <p id="login-error" class="error-text" role="alert" style="text-align:center;"></p>
+    </section>
+
+    <!-- 後台主控台（登入後顯示） -->
+    <div id="dashboard-section" hidden style="display:flex; flex-direction:column; gap:1rem;">
+      <header class="admin-topbar">
+        <div>
+          <h1>🎄 聖誕好運派對・分院庫存後台</h1>
+          <p id="admin-user-label">即時雲端同步中</p>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button type="button" id="btn-open-add-clinic" class="btn btn-gold btn-sm">＋ 新增分院</button>
+          <button type="button" id="btn-logout" class="btn btn-ghost btn-sm">登出</button>
+        </div>
+      </header>
+
+      <!-- 分院選擇列 -->
+      <section class="card">
+        <div class="card-header">
+          <h2>🏥 選擇管理分院</h2>
+          <span id="clinic-status-badge" class="badge badge-active">活動進行中</span>
+        </div>
+        <div class="clinic-bar">
+          <label for="clinic-select" class="sr-only">選擇分院</label>
+          <select id="clinic-select" class="form-control clinic-select"></select>
+          <a id="btn-preview-game" href="../" target="_blank" rel="noopener" class="btn btn-green btn-sm">🎮 開啟本分院抽獎頁</a>
+          <button type="button" id="btn-open-qr" class="btn btn-ghost btn-sm">📱 專屬網址與 QR Code</button>
+        </div>
+      </section>
+
+      <!-- KPI 即時總覽 -->
+      <section class="kpi-grid" aria-label="本分院即時統計">
+        <div class="kpi-box">
+          <div class="kpi-label">剩餘總庫存</div>
+          <div class="kpi-value" id="kpi-remaining">—</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">累計抽獎次數</div>
+          <div class="kpi-value" id="kpi-total-draws">—</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">已中未領</div>
+          <div class="kpi-value" id="kpi-unclaimed" style="color:#b45309;">—</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">已完成核銷</div>
+          <div class="kpi-value" id="kpi-redeemed" style="color:#15803d;">—</div>
+        </div>
+      </section>
+
+      <!-- 活動控制開關 -->
+      <section class="card">
+        <div class="card-header">
+          <h2>⚙️ 活動快速控制</h2>
+          <button type="button" id="btn-reset-stock" class="btn btn-danger btn-sm">🔄 重置庫存回 66 份</button>
+        </div>
+        <div class="controls-grid">
+          <div class="control-tile">
+            <strong>活動開關狀態</strong>
+            <span style="font-size:0.82rem; color:var(--ink-muted);">暫停時，民眾掃碼會看到「活動暫停中」且無法抽獎。</span>
+            <button type="button" id="btn-toggle-pause" class="btn btn-primary btn-sm">⏸️ 一鍵暫停活動</button>
+          </div>
+
+          <div class="control-tile">
+            <strong>測試模式（忽略日期與每日上限）</strong>
+            <span style="font-size:0.82rem; color:var(--ink-muted);">活動前測試用，正式開跑（12/21）前請務必關閉！</span>
+            <button type="button" id="btn-toggle-test" class="btn btn-ghost btn-sm">🧪 目前：關閉</button>
+          </div>
+
+          <div class="control-tile">
+            <strong>抽獎裝置模式</strong>
+            <span style="font-size:0.82rem; color:var(--ink-muted);">手機模式每人限抽 1 次；平板模式可按「下一位貴賓」輪流抽。</span>
+            <select id="device-mode-select" class="form-control">
+              <option value="mobile">📱 手機掃碼模式（每支手機限抽 1 次）</option>
+              <option value="tablet">📋 診所平板模式（櫃檯平板輪流操作）</option>
+            </select>
+          </div>
+
+          <div class="control-tile">
+            <strong>現場工作人員核銷暗碼</strong>
+            <span style="font-size:0.82rem; color:var(--ink-muted);">櫃檯幫民眾核銷時輸入的 4–8 位數字暗碼。</span>
+            <div style="display:flex; gap:0.45rem;">
+              <input id="staff-pin-setting" class="form-control" type="text" inputmode="numeric" maxlength="8" placeholder="0808">
+              <button type="button" id="btn-save-pin" class="btn btn-green btn-sm">儲存</button>
+            </div>
+          </div>
+
+          <div class="control-tile" style="grid-column: 1 / -1;">
+            <strong>📅 抽獎日期與時間設定（台灣時間）</strong>
+            <span style="font-size:0.82rem; color:var(--ink-muted);">設定後，未到開始時間或超過結束時間將自動鎖定抽獎（留空表示不限時間；開啟測試模式可提前測試）。</span>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:0.65rem; margin-top:0.25rem;">
+              <div>
+                <label for="event-start-input" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:0.25rem;">開始日期與時間</label>
+                <input id="event-start-input" class="form-control" type="datetime-local">
+              </div>
+              <div>
+                <label for="event-end-input" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:0.25rem;">結束日期與時間</label>
+                <input id="event-end-input" class="form-control" type="datetime-local">
+              </div>
+            </div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.35rem;">
+              <button type="button" id="btn-save-schedule" class="btn btn-green btn-sm">💾 儲存抽獎時間</button>
+              <button type="button" id="btn-preset-xmas" class="btn btn-gold btn-sm">🎄 一鍵套用 2026/12/21 09:00 – 12/31 21:00</button>
+              <button type="button" id="btn-clear-schedule" class="btn btn-ghost btn-sm">清除時間限制</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 各獎項庫存與機率設定 -->
+      <section class="card">
+        <div class="card-header">
+          <h2>🎁 各獎項即時庫存與機率設定</h2>
+          <span style="font-size:0.82rem; color:var(--ink-muted);">系統自動防連抽同獎項；全數抽完自動降級為「歲末暖心祝福禮」</span>
+        </div>
+        <div id="prize-admin-grid" class="prize-admin-grid"></div>
+      </section>
+
+      <!-- 中獎與核銷紀錄表 -->
+      <section class="card">
+        <div class="card-header">
+          <h2>📋 本分院中獎與核銷名單</h2>
+          <div style="display:flex; gap:0.45rem; flex-wrap:wrap; align-items:center;">
+            <input id="claim-search" class="form-control" type="search" placeholder="搜尋編號 XMAS-..." style="width:170px; padding:0.4rem 0.7rem;">
+            <button type="button" class="btn btn-sm btn-green filter-btn" data-filter="all">全部</button>
+            <button type="button" class="btn btn-sm btn-ghost filter-btn" data-filter="unclaimed">未領取</button>
+            <button type="button" class="btn btn-sm btn-ghost filter-btn" data-filter="redeemed">已核銷</button>
+          </div>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="claims-table-caption" class="table-wrapper">
+          <table class="claims-table">
+            <caption id="claims-table-caption" class="sr-only">本分院民眾抽獎與現場核銷紀錄列表</caption>
+            <thead>
+              <tr>
+                <th>領獎編號</th>
+                <th>獎項</th>
+                <th>狀態</th>
+                <th>抽獎時間</th>
+                <th>核銷時間</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="claims-tbody">
+              <tr><td colspan="6" style="text-align:center; color:var(--ink-muted);">載入紀錄中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 原生 <dialog>：新增分院 -->
+  <dialog id="add-clinic-dialog" closedby="any" aria-labelledby="add-clinic-title">
+    <div class="dialog-body">
+      <h1 id="add-clinic-title" class="dialog-title">🏥 新增聯盟分院</h1>
+      <p style="margin:0 0 0.9rem; font-size:0.86rem; color:var(--ink-muted);">
+        新分院將自動建立獨立網址與獨立 66 份聖誕好禮庫存（3 / 8 / 20 / 35）。
+      </p>
+      <form id="add-clinic-form">
+        <div class="form-group">
+          <label for="new-clinic-name">分院顯示名稱（例如：長青台北旗艦院）</label>
+          <input id="new-clinic-name" class="form-control" type="text" required autofocus placeholder="請輸入分院名稱">
+        </div>
+        <div class="form-group">
+          <label for="new-clinic-id">分院網址代碼（限英文小寫、數字、連字號，例如：taipei）</label>
+          <input id="new-clinic-id" class="form-control" type="text" required pattern="[a-z0-9-]+" placeholder="例如：taipei 或 evergreen-01">
+        </div>
+        <div class="dialog-actions">
+          <button type="button" id="btn-cancel-add-clinic" class="btn btn-ghost">取消</button>
+          <button type="submit" class="btn btn-green">建立分院</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- 原生 <dialog>：專屬網址與 QR Code -->
+  <dialog id="qr-dialog" closedby="any" aria-labelledby="qr-dialog-title">
+    <div class="dialog-body">
+      <h1 id="qr-dialog-title" class="dialog-title">📱 分院專屬抽獎網址與 QR Code</h1>
+      <div class="qr-preview-box">
+        <strong id="qr-clinic-name" style="color:var(--crimson-dark); font-size:1.05rem;">—</strong>
+        <img id="qr-image" src="" alt="分院抽獎 QR Code" width="210" height="210" style="border-radius:12px; background:#fff; padding:8px; border:1px solid #eee;">
+        <div class="url-copy-row">
+          <input id="qr-url-input" class="form-control" type="text" readonly>
+          <button type="button" id="btn-copy-url" class="btn btn-green btn-sm">複製網址</button>
+        </div>
+        <a id="btn-download-qr" href="#" target="_blank" rel="noopener" class="btn btn-gold btn-sm">⬇️ 開啟高解析 QR Code 圖檔（長按或右鍵儲存）</a>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="btn-close-qr" class="btn btn-ghost">關閉</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="../js/admin-app.js"></script>
+</body>
+</html>

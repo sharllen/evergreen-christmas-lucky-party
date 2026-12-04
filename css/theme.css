@@ -1,0 +1,192 @@
+:root {
+  --bg-cream: #fffaf3;
+  --bg-snow: #f8f1e5;
+  --crimson: #b22234;
+  --crimson-dark: #871625;
+  --evergreen: #1e563f;
+  --evergreen-light: #2b7556;
+  --gold: #d49b38;
+  --gold-soft: #f6e3b4;
+  --rose: #d95d84;
+  --ink: #2d1f1a;
+  --ink-muted: #6c5a52;
+  --card-bg: rgba(255, 255, 255, 0.94);
+  --border-soft: rgba(178, 34, 52, 0.14);
+  --shadow-soft: 0 12px 32px rgba(90, 32, 24, 0.12);
+  --radius-lg: 22px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+  background-color: var(--bg-cream);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  line-height: 1.55;
+}
+
+button, input, select {
+  font: inherit;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: none;
+  border-radius: 999px;
+  padding: 0.78rem 1.4rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, opacity 0.16s ease;
+  text-decoration: none;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--crimson), var(--crimson-dark));
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(178, 34, 52, 0.28);
+}
+
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 10px 24px rgba(178, 34, 52, 0.36);
+}
+
+.btn-green {
+  background: linear-gradient(135deg, var(--evergreen-light), var(--evergreen));
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(30, 86, 63, 0.25);
+}
+
+.btn-gold {
+  background: linear-gradient(135deg, #e5b34c, #c68621);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(198, 134, 33, 0.28);
+}
+
+.btn-ghost {
+  background: #f3ece4;
+  color: var(--ink);
+}
+
+.btn-danger {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.btn-sm {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.88rem;
+}
+
+/* Native <dialog> modern best practices */
+dialog {
+  border: none;
+  border-radius: var(--radius-lg);
+  padding: 0;
+  max-width: min(92vw, 440px);
+  width: 100%;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(45, 20, 15, 0.32);
+}
+
+dialog[open] {
+  display: block;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(32, 16, 14, 0.62);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.dialog-body {
+  padding: 1.5rem 1.4rem 1.4rem;
+}
+
+.dialog-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  color: var(--crimson-dark);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 1.2rem;
+  flex-wrap: wrap;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.badge-unclaimed {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge-redeemed {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge-paused {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.badge-active {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.badge-test {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

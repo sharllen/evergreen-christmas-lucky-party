@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>長青牙醫聯盟｜聖誕好運派對</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/theme.css">
+  <link rel="stylesheet" href="./css/game.css">
+</head>
+<body class="game-page">
+  <div class="game-viewport">
+    <!-- 自訂手繪聖誕背景 + 柔光暗角 + 雪花星塵 Canvas -->
+    <div id="stage-bg" class="stage-bg" aria-hidden="true"></div>
+    <div class="stage-vignette" aria-hidden="true"></div>
+    <canvas id="fx-canvas" aria-hidden="true"></canvas>
+    <div id="flash-overlay" class="flash-overlay" aria-hidden="true"></div>
+
+    <!-- 極簡頂部遊戲 HUD -->
+    <header class="game-hud">
+      <div class="hud-clinic-pill">
+        <span>🎄</span>
+        <span id="clinic-badge">連線中...</span>
+      </div>
+      <div class="hud-actions">
+        <button type="button" id="btn-show-prizes" class="hud-icon-btn">🎁 活動好禮</button>
+      </div>
+    </header>
+
+    <!-- 狀態橫幅（活動暫停／測試模式） -->
+    <div id="status-banner" class="hud-status-banner" hidden></div>
+
+    <!-- 場景 1：聖誕開場畫面 -->
+    <section id="scene-title" class="scene">
+      <div class="title-crest">
+        <div class="title-brand">長青牙醫聯盟・歲末感恩</div>
+        <h1 id="event-title" class="title-logo">聖誕好運派對</h1>
+        <p class="title-sub">開啟驚喜・微笑迎新歲</p>
+      </div>
+
+      <div class="title-hero-gift" aria-hidden="true">
+        <div class="title-hero-glow"></div>
+        <svg viewBox="0 0 120 120" width="150" height="150">
+          <defs>
+            <linearGradient id="heroBoxBody" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#e53945"/>
+              <stop offset="100%" stop-color="#8c1220"/>
+            </linearGradient>
+            <linearGradient id="heroRibbon" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fff0b3"/>
+              <stop offset="55%" stop-color="#f2b84b"/>
+              <stop offset="100%" stop-color="#c6821c"/>
+            </linearGradient>
+          </defs>
+          <rect x="20" y="48" width="80" height="58" rx="11" fill="url(#heroBoxBody)"/>
+          <rect x="13" y="34" width="94" height="20" rx="8" fill="#f04a56"/>
+          <rect x="52" y="34" width="16" height="72" fill="url(#heroRibbon)"/>
+          <rect x="20" y="69" width="80" height="12" fill="url(#heroRibbon)"/>
+          <path d="M60 34 C42 9, 18 19, 34 34 C44 38, 54 36, 60 34 Z" fill="url(#heroRibbon)"/>
+          <path d="M60 34 C78 9, 102 19, 86 34 C76 38, 66 36, 60 34 Z" fill="url(#heroRibbon)"/>
+          <circle cx="60" cy="34" r="7.5" fill="#d48c1c"/>
+        </svg>
+      </div>
+
+      <div class="title-cta-wrap">
+        <button type="button" id="btn-start-game" class="btn-game-start" disabled>✨ 載入聖誕魔法...</button>
+        <div id="event-period" class="title-period">活動期間：2026/12/21 – 12/31</div>
+      </div>
+    </section>
+
+    <!-- 場景 2：四個完全神秘的聖誕禮盒（洗牌 + 憑直覺挑選） -->
+    <section id="scene-pick" class="scene" hidden>
+      <div class="stage-prompt">
+        <h2 id="pick-heading">✨ 聖誕魔法洗牌中...</h2>
+        <p id="pick-sub">四個神秘禮盒藏著不同驚喜，憑直覺選一個！</p>
+      </div>
+
+      <div class="mystery-grid" id="mystery-grid">
+        <button type="button" class="mystery-box" data-box="0" aria-label="選擇 1 號神秘聖誕禮盒">
+          <div class="gift-svg-wrap">
+            <svg viewBox="0 0 120 120" width="112" height="112" aria-hidden="true">
+              <rect x="20" y="48" width="80" height="58" rx="10" fill="#c62828"/>
+              <rect x="14" y="34" width="92" height="20" rx="7" fill="#e53935"/>
+              <rect x="52" y="34" width="16" height="72" fill="#f6c453"/>
+              <rect x="20" y="68" width="80" height="12" fill="#f6c453"/>
+              <path d="M60 34 C44 12, 22 20, 36 34 C44 38, 54 36, 60 34 Z" fill="#f6c453"/>
+              <path d="M60 34 C76 12, 98 20, 84 34 C76 38, 66 36, 60 34 Z" fill="#ffd97d"/>
+              <circle cx="60" cy="34" r="7" fill="#d99726"/>
+            </svg>
+            <span class="mystery-q-badge">?</span>
+          </div>
+          <span class="mystery-tag">神秘禮盒 1</span>
+        </button>
+
+        <button type="button" class="mystery-box" data-box="1" aria-label="選擇 2 號神秘聖誕禮盒">
+          <div class="gift-svg-wrap">
+            <svg viewBox="0 0 120 120" width="112" height="112" aria-hidden="true">
+              <rect x="20" y="48" width="80" height="58" rx="10" fill="#1e563f"/>
+              <rect x="14" y="34" width="92" height="20" rx="7" fill="#2e7d5b"/>
+              <rect x="52" y="34" width="16" height="72" fill="#f2d28b"/>
+              <rect x="20" y="68" width="80" height="12" fill="#f2d28b"/>
+              <path d="M60 34 C44 12, 22 20, 36 34 C44 38, 54 36, 60 34 Z" fill="#d94e5a"/>
+              <path d="M60 34 C76 12, 98 20, 84 34 C76 38, 66 36, 60 34 Z" fill="#ef6c78"/>
+              <circle cx="60" cy="34" r="7" fill="#b72b38"/>
+            </svg>
+            <span class="mystery-q-badge">?</span>
+          </div>
+          <span class="mystery-tag">神秘禮盒 2</span>
+        </button>
+
+        <button type="button" class="mystery-box" data-box="2" aria-label="選擇 3 號神秘聖誕禮盒">
+          <div class="gift-svg-wrap">
+            <svg viewBox="0 0 120 120" width="112" height="112" aria-hidden="true">
+              <rect x="20" y="48" width="80" height="58" rx="10" fill="#a83254"/>
+              <rect x="14" y="34" width="92" height="20" rx="7" fill="#d14b72"/>
+              <rect x="52" y="34" width="16" height="72" fill="#fff2cc"/>
+              <rect x="20" y="68" width="80" height="12" fill="#fff2cc"/>
+              <path d="M60 34 C44 12, 22 20, 36 34 C44 38, 54 36, 60 34 Z" fill="#f6c453"/>
+              <path d="M60 34 C76 12, 98 20, 84 34 C76 38, 66 36, 60 34 Z" fill="#ffe194"/>
+              <circle cx="60" cy="34" r="7" fill="#d49b38"/>
+            </svg>
+            <span class="mystery-q-badge">?</span>
+          </div>
+          <span class="mystery-tag">神秘禮盒 3</span>
+        </button>
+
+        <button type="button" class="mystery-box" data-box="3" aria-label="選擇 4 號神秘聖誕禮盒">
+          <div class="gift-svg-wrap">
+            <svg viewBox="0 0 120 120" width="112" height="112" aria-hidden="true">
+              <rect x="20" y="48" width="80" height="58" rx="10" fill="#c98c27"/>
+              <rect x="14" y="34" width="92" height="20" rx="7" fill="#e6ac42"/>
+              <rect x="52" y="34" width="16" height="72" fill="#b22234"/>
+              <rect x="20" y="68" width="80" height="12" fill="#b22234"/>
+              <path d="M60 34 C44 12, 22 20, 36 34 C44 38, 54 36, 60 34 Z" fill="#b22234"/>
+              <path d="M60 34 C76 12, 98 20, 84 34 C76 38, 66 36, 60 34 Z" fill="#d63a4c"/>
+              <circle cx="60" cy="34" r="7" fill="#871625"/>
+            </svg>
+            <span class="mystery-q-badge">?</span>
+          </div>
+          <span class="mystery-tag">神秘禮盒 4</span>
+        </button>
+      </div>
+
+      <div class="title-period">點擊任一禮盒，揭曉您的專屬聖誕驚喜</div>
+    </section>
+
+    <!-- 場景 3：連點 3 下親手拆開緞帶 -->
+    <section id="scene-unbox" class="scene unbox-stage" hidden>
+      <div class="unbox-meter" aria-label="拆禮物進度">
+        <span class="meter-star" id="star-1">★</span>
+        <span class="meter-star" id="star-2">★</span>
+        <span class="meter-star" id="star-3">★</span>
+      </div>
+
+      <button type="button" id="btn-unbox-tap" class="unbox-hero-btn" aria-label="點擊拆開聖誕禮盒">
+        <div class="unbox-aura" aria-hidden="true"></div>
+        <svg id="unbox-svg" class="unbox-gift-svg" viewBox="0 0 120 120" aria-hidden="true">
+          <g class="gift-base">
+            <rect id="u-body" x="20" y="48" width="80" height="58" rx="10" fill="#c62828"/>
+            <rect id="u-rib-v" x="52" y="48" width="16" height="58" fill="#f6c453"/>
+            <rect id="u-rib-h" x="20" y="68" width="80" height="12" fill="#f6c453"/>
+          </g>
+          <g class="gift-lid">
+            <rect id="u-lid" x="14" y="34" width="92" height="20" rx="7" fill="#e53935"/>
+            <rect id="u-lid-rib" x="52" y="34" width="16" height="20" fill="#f6c453"/>
+            <path id="u-bow-l" d="M60 34 C44 12, 22 20, 36 34 C44 38, 54 36, 60 34 Z" fill="#f6c453"/>
+            <path id="u-bow-r" d="M60 34 C76 12, 98 20, 84 34 C76 38, 66 36, 60 34 Z" fill="#ffd97d"/>
+            <circle id="u-knot" cx="60" cy="34" r="7" fill="#d99726"/>
+          </g>
+        </svg>
+      </button>
+
+      <div id="unbox-tip" class="unbox-tip">👆 快速連點 3 下，解開聖誕緞帶！</div>
+    </section>
+
+    <!-- 場景 4：華麗開獎＋實體獎品大圖＋下方櫃檯核銷 -->
+    <section id="scene-reveal" class="scene reveal-scene" hidden>
+      <div class="sunburst-bg" aria-hidden="true"></div>
+
+      <article id="reveal-card" class="reveal-card">
+        <div class="reveal-ribbon" id="v-badge">🎉 恭喜獲得</div>
+
+        <!-- 實體贈品展示圖框 -->
+        <div class="reveal-photo-frame" id="v-photo-frame">
+          <img id="v-prize-img" class="reveal-prize-img" src="" alt="中獎贈品圖片">
+          <div id="v-consolation-icon" class="consolation-icon" hidden aria-hidden="true">🎄🎁✨</div>
+        </div>
+
+        <h2 class="reveal-prize-name" id="v-prize-name">—</h2>
+        <p class="reveal-gift-name" id="v-gift-name">—</p>
+        <p class="reveal-desc" id="v-desc">—</p>
+
+        <!-- 極簡防截圖核銷條 -->
+        <div class="voucher-compact">
+          <div class="voucher-compact-top">
+            <span class="voucher-code" id="v-claim-id">—</span>
+            <span id="v-status-badge" class="badge badge-unclaimed">未領取</span>
+          </div>
+          <div class="voucher-compact-sub">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="v-clinic-name">—</span>
+            <span>・</span>
+            <span id="live-clock">--:--:--</span>
+          </div>
+          <div id="v-redeemed-row" class="voucher-redeemed-stamp" hidden>
+            ✅ 已完成核銷（<span id="v-redeemed-time">—</span>）
+          </div>
+        </div>
+
+        <div class="reveal-actions">
+          <button type="button" id="btn-open-redeem" class="btn btn-green" style="width:100%;">🔐 櫃檯人員現場核銷</button>
+          <p class="redeem-hint" id="v-redeem-hint">請出示此畫面由櫃檯人員點擊核銷（截圖無效）</p>
+          <button type="button" id="btn-reveal-test-retry" class="btn btn-ghost btn-sm" style="width:100%; margin-top:0.65rem;" hidden>🔄 重新測試一次（測試版專用・12/21 自動隱藏）</button>
+        </div>
+      </article>
+    </section>
+  </div>
+
+  <!-- 原生 <dialog>：活動好禮海報預覽（不塞在主畫面破壞遊戲感） -->
+  <dialog id="prizes-dialog" class="poster-dialog" closedby="any" aria-labelledby="prizes-dialog-title">
+    <div class="dialog-body">
+      <h1 id="prizes-dialog-title" class="dialog-title">🎁 歲末感恩精選好禮</h1>
+      <img src="./assets/prizes-poster.png" alt="長青牙醫聯盟歲末感恩好禮祭贈品說明" class="poster-img">
+      <div class="dialog-actions">
+        <button type="button" id="btn-close-prizes" class="btn btn-primary btn-sm">返回遊戲</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 原生 <dialog>：工作人員輸入暗碼核銷 -->
+  <dialog id="redeem-dialog" closedby="any" aria-labelledby="redeem-dialog-title">
+    <div class="dialog-body">
+      <h1 id="redeem-dialog-title" class="dialog-title">🔐 櫃檯工作人員核銷</h1>
+      <p style="margin:0 0 0.9rem; font-size:0.9rem; color:var(--ink-muted);">
+        請確認已交付贈品給貴賓，並輸入本分院核銷暗碼。核銷後將無法復原，以防止重複領獎。
+      </p>
+      <form id="redeem-form">
+        <label for="staff-pin-input" class="sr-only">核銷暗碼</label>
+        <input
+          id="staff-pin-input"
+          class="pin-input"
+          type="password"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="8"
+          placeholder="輸入暗碼"
+          autofocus
+          required
+        >
+        <p id="redeem-error" class="error-text" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" id="btn-cancel-redeem" class="btn btn-ghost">取消</button>
+          <button type="submit" id="btn-confirm-redeem" class="btn btn-green">確認核銷</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" src="./js/game-app.js"></script>
+</body>
+</html>
