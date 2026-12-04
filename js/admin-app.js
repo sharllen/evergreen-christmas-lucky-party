@@ -6,6 +6,7 @@ import {
   getDocs,
   setDoc,
   updateDoc,
+  deleteDoc,
   onSnapshot,
   query,
   orderBy,
@@ -423,17 +424,42 @@ btnClearSchedule.addEventListener("click", () => {
 
 btnResetStock.addEventListener("click", async () => {
   if (!selectedClinicId || !currentClinicData) return;
-  const ok = confirm(`確定要將「${currentClinicData.clinicName}」的庫存重置回預設 66 份（3 / 8 / 20 / 35）並清除今日抽獎計數嗎？`);
+  const ok = confirm(
+    `確定要將「${currentClinicData.clinicName}」的庫存重置回預設 66 份（3 / 8 / 20 / 35），並「一併清空所有中獎與核銷測試紀錄」嗎？`
+  );
   if (!ok) return;
 
-  const fresh = createDefaultClinicData(selectedClinicId, currentClinicData.clinicName);
-  await updateDoc(doc(db, "clinics", selectedClinicId), {
-    prizes: fresh.prizes,
-    lastPrizeId: "",
-    totalDraws: 0,
-    updatedAt: serverTimestamp()
-  });
-  showToast("已重置本分院庫存為 66 份！");
+  btnResetStock.disabled = true;
+  const origText = btnResetStock.textContent;
+  btnResetStock.textContent = "重置清空中...";
+
+  try {
+    // 1. 清空本分院所有中獎與核銷紀錄（claims 子集合）
+    const claimsSnap = await getDocs(collection(db, "clinics", selectedClinicId, "claims"));
+    const deletions = [];
+    claimsSnap.forEach((d) => {
+      deletions.push(deleteDoc(doc(db, "clinics", selectedClinicId, "claims", d.id)));
+    });
+    if (deletions.length > 0) {
+      await Promise.all(deletions);
+    }
+
+    // 2. 重置庫存回 66 份並歸零累計抽獎次數
+    const fresh = createDefaultClinicData(selectedClinicId, currentClinicData.clinicName);
+    await updateDoc(doc(db, "clinics", selectedClinicId), {
+      prizes: fresh.prizes,
+      lastPrizeId: "",
+      totalDraws: 0,
+      updatedAt: serverTimestamp()
+    });
+    showToast(`已重置庫存為 66 份，並清空 ${deletions.length} 筆中獎與核銷紀錄！`);
+  } catch (err) {
+    console.error(err);
+    showToast("重置失敗，請確認管理員權限或網路連線後再試");
+  } finally {
+    btnResetStock.disabled = false;
+    btnResetStock.textContent = origText;
+  }
 });
 
 // --- 中獎與核銷表格 ---
