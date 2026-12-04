@@ -443,6 +443,8 @@ btnResetStock.addEventListener("click", async () => {
     if (deletions.length > 0) {
       await Promise.all(deletions);
     }
+    allClaims = [];
+    renderClaimStatsAndTable();
 
     // 2. 重置庫存回 66 份並歸零累計抽獎次數
     const fresh = createDefaultClinicData(selectedClinicId, currentClinicData.clinicName);
@@ -455,7 +457,7 @@ btnResetStock.addEventListener("click", async () => {
     showToast(`已重置庫存為 66 份，並清空 ${deletions.length} 筆中獎與核銷紀錄！`);
   } catch (err) {
     console.error(err);
-    showToast("重置失敗，請確認管理員權限或網路連線後再試");
+    alert(`清空紀錄失敗（${err.code || err.message}）。如果您已發布正式版安全規則，請改用「正式管理員 Email/密碼」登入後台再執行清空。`);
   } finally {
     btnResetStock.disabled = false;
     btnResetStock.textContent = origText;
