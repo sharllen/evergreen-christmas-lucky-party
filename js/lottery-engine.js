@@ -88,10 +88,138 @@ export function formatScheduleLabel(dtStr) {
   return dtStr.replace(/-/g, "/").replace("T", " ");
 }
 
+export const PRIZE_KEYS = ["p1", "p2", "p3", "p4"];
+
+export const DEFAULT_PRIZE_META = {
+  p1: { name: "聖誕驚喜獎", giftName: "DermaFarm 奢華保養旅行組" },
+  p2: { name: "玫好寵愛獎", giftName: "DermaFarm【玫好時光】香氛身體保養禮盒組" },
+  p3: { name: "清新隨行獎", giftName: "白人旅行組超值套裝" },
+  p4: { name: "微笑陪伴獎", giftName: "微笑帆布袋" }
+};
+
 /**
- * 建立新分院時的預設活動資料（完全依照長青牙醫聯盟海報規劃：合計 66 份）
+ * 判斷獎項是否啟用（相容舊分院資料：未設定 enabled 時視為啟用）
  */
-export function createDefaultClinicData(clinicId, clinicName = "示範分院") {
+export function isPrizeEnabled(prize) {
+  return Boolean(prize && prize.enabled !== false);
+}
+
+/**
+ * 取得分院所有已啟用的獎項（依 p1 ~ p4 排序）
+ */
+export function getEnabledPrizes(clinic) {
+  if (!clinic || !clinic.prizes) return [];
+  return PRIZE_KEYS
+    .map((k) => clinic.prizes[k])
+    .filter((p) => isPrizeEnabled(p));
+}
+
+/**
+ * 判斷該分院是否使用「標準 4 項海報獎品」（全 4 項啟用且名稱未客製修改）
+ */
+export function isStandardFourPrizes(clinic) {
+  if (!clinic || !clinic.prizes) return true;
+  return PRIZE_KEYS.every((k) => {
+    const p = clinic.prizes[k];
+    const def = DEFAULT_PRIZE_META[k];
+    return (
+      isPrizeEnabled(p) &&
+      (p.name || "").trim() === def.name &&
+      (p.giftName || "").trim() === def.giftName
+    );
+  });
+}
+
+/**
+ * 建立新分院時的預設活動資料（支援客製化啟用獎項與總份數；預設為海報標準 4 項 66 份）
+ */
+export function createDefaultClinicData(clinicId, clinicName = "示範分院", options = {}) {
+  const prizeOverrides = (options && options.prizes) || {};
+  const basePrizes = {
+    p1: {
+      id: "p1",
+      order: 1,
+      enabled: true,
+      badge: "",
+      name: "聖誕驚喜獎",
+      giftName: "DermaFarm 奢華保養旅行組",
+      desc: "旅行必備，精選保養品，輕鬆呵護肌膚。",
+      total: 3,
+      remaining: 3,
+      weight: 10,
+      startDate: "2026-12-24",
+      endDate: "2026-12-26",
+      dailyLimit: 1,
+      allowFinalDayCatchup: true,
+      dailyDrawn: {}
+    },
+    p2: {
+      id: "p2",
+      order: 2,
+      enabled: true,
+      badge: "",
+      name: "玫好寵愛獎",
+      giftName: "DermaFarm【玫好時光】香氛身體保養禮盒組",
+      desc: "玫瑰香氛，溫和滋養，享受寵愛時光。",
+      total: 8,
+      remaining: 8,
+      weight: 15,
+      startDate: "",
+      endDate: "",
+      dailyLimit: 1,
+      allowFinalDayCatchup: false,
+      dailyDrawn: {}
+    },
+    p3: {
+      id: "p3",
+      order: 3,
+      enabled: true,
+      badge: "",
+      name: "清新隨行獎",
+      giftName: "白人旅行組超值套裝",
+      desc: "外出旅行也能維持口腔清新，笑容更自信。",
+      total: 20,
+      remaining: 20,
+      weight: 35,
+      startDate: "",
+      endDate: "",
+      dailyLimit: 0,
+      allowFinalDayCatchup: false,
+      dailyDrawn: {}
+    },
+    p4: {
+      id: "p4",
+      order: 4,
+      enabled: true,
+      badge: "",
+      name: "微笑陪伴獎",
+      giftName: "微笑帆布袋",
+      desc: "簡約實用，輕鬆收納日常所需，讓微笑時刻相伴。",
+      total: 35,
+      remaining: 35,
+      weight: 40,
+      startDate: "",
+      endDate: "",
+      dailyLimit: 0,
+      allowFinalDayCatchup: false,
+      dailyDrawn: {}
+    }
+  };
+
+  const prizes = {};
+  for (const k of PRIZE_KEYS) {
+    const ov = prizeOverrides[k] || {};
+    const merged = { ...basePrizes[k], ...ov };
+    merged.enabled = ov.enabled !== undefined ? Boolean(ov.enabled) : true;
+    merged.total = Math.max(0, Math.floor(Number(merged.total) || 0));
+    merged.remaining = ov.remaining !== undefined
+      ? Math.max(0, Math.floor(Number(ov.remaining) || 0))
+      : merged.total;
+    merged.weight = Math.max(1, Math.floor(Number(merged.weight) || 1));
+    merged.dailyLimit = Math.max(0, Math.floor(Number(merged.dailyLimit) || 0));
+    prizes[k] = merged;
+  }
+
   return {
     clinicId,
     clinicName,
@@ -108,74 +236,11 @@ export function createDefaultClinicData(clinicId, clinicName = "示範分院") {
     deviceMode: "mobile",
     // 現場工作人員核銷暗碼（預設 0808，各分院可獨立修改）
     staffPin: "0808",
+    // 各分院專屬後台登入密碼（預設 2026，總部或分院皆可獨立修改）
+    adminPassword: String((options && options.adminPassword) || "2026").trim(),
     lastPrizeId: "",
     totalDraws: 0,
-    prizes: {
-      p1: {
-        id: "p1",
-        order: 1,
-        badge: "",
-        name: "聖誕驚喜獎",
-        giftName: "DermaFarm 奢華保養旅行組",
-        desc: "旅行必備，精選保養品，輕鬆呵護肌膚。",
-        total: 3,
-        remaining: 3,
-        weight: 10,
-        startDate: "2026-12-24",
-        endDate: "2026-12-26",
-        dailyLimit: 1,
-        allowFinalDayCatchup: true,
-        dailyDrawn: {}
-      },
-      p2: {
-        id: "p2",
-        order: 2,
-        badge: "",
-        name: "玫好寵愛獎",
-        giftName: "DermaFarm【玫好時光】香氛身體保養禮盒組",
-        desc: "玫瑰香氛，溫和滋養，享受寵愛時光。",
-        total: 8,
-        remaining: 8,
-        weight: 15,
-        startDate: "",
-        endDate: "",
-        dailyLimit: 1,
-        allowFinalDayCatchup: false,
-        dailyDrawn: {}
-      },
-      p3: {
-        id: "p3",
-        order: 3,
-        badge: "",
-        name: "清新隨行獎",
-        giftName: "白人旅行組超值套裝",
-        desc: "外出旅行也能維持口腔清新，笑容更自信。",
-        total: 20,
-        remaining: 20,
-        weight: 35,
-        startDate: "",
-        endDate: "",
-        dailyLimit: 0,
-        allowFinalDayCatchup: false,
-        dailyDrawn: {}
-      },
-      p4: {
-        id: "p4",
-        order: 4,
-        badge: "",
-        name: "微笑陪伴獎",
-        giftName: "微笑帆布袋",
-        desc: "簡約實用，輕鬆收納日常所需，讓微笑時刻相伴。",
-        total: 35,
-        remaining: 35,
-        weight: 40,
-        startDate: "",
-        endDate: "",
-        dailyLimit: 0,
-        allowFinalDayCatchup: false,
-        dailyDrawn: {}
-      }
-    },
+    prizes,
     consolation: {
       id: "consolation",
       badge: "暖心禮",
@@ -203,10 +268,10 @@ function generateClaimCode() {
 }
 
 /**
- * 判斷某獎項在今天是否符合抽出資格
+ * 判斷某獎項在今天是否符合抽出資格（停用的獎項絕不會被抽出）
  */
 export function isPrizeEligibleToday(prize, todayStr, testMode = false) {
-  if (!prize || Number(prize.remaining) <= 0) return false;
+  if (!isPrizeEnabled(prize) || Number(prize.remaining) <= 0) return false;
   if (testMode) return true;
 
   if (prize.startDate && todayStr < prize.startDate) return false;

@@ -4,12 +4,19 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ===============================================================
-    // Assumed Data Model / 資料結構說明
+    // Assumed Data Model / 資料結構說明（雙遊戲共用專案整合版）
     // ===============================================================
     //
-    // Collection: clinics/{clinicId}
+    // 本規則檔適用於共用 Firebase 專案（evergreen-game-9ec36），
+    // 同時保護兩款聖誕社群遊戲的獨立集合，彼此完全隔離、互不干擾：
+    //   1. 第一款《聖誕好運派對》：clinics/{clinicId} 及 claims/{claimId}（XMAS-XXXXXX）
+    //   2. 第二款《聖誕星星躲貓貓》：star_clinics/{clinicId} 及 claims/{claimId}（STAR-XXXXXX）
+    //
+    // ---------------------------------------------------------------
+    // Collection A1: clinics/{clinicId}（《聖誕好運派對》分院主文件）
+    // Collection B1: star_clinics/{clinicId}（《聖誕星星躲貓貓》分院主文件）
     // Document ID: 分院代碼（僅限小寫英文、數字與連字號，例如 evergreen-demo）
-    // Fields:
+    // Fields（兩款遊戲分院主文件結構完全一致）:
     //   - clinicId: string (required, immutable, == clinicId, 1..64 chars)
     //   - clinicName: string (required, 1..60 chars) - 分院名稱
     //   - eventTitle: string (required, 1..60 chars) - 活動標題
@@ -21,14 +28,16 @@ service cloud.firestore {
     //   - testMode: bool (required) - 是否開啟測試模式
     //   - deviceMode: string (required, 'mobile' | 'tablet') - 裝置模式
     //   - staffPin: string (required, 4..8 digits) - 櫃檯人員核銷暗碼
+    //   - adminPassword: string (optional, 4..20 chars) - 分院專屬後台登入密碼
     //   - lastPrizeId: string (required, '' | 'p1' | 'p2' | 'p3' | 'p4') - 上一位抽中獎項
-    //   - totalDraws: int (required, >= 0) - 累積抽獎次數
-    //   - prizes: map (required, keys: p1, p2, p3, p4) - 四大獎項設定與庫存
+    //   - totalDraws: int (required, 0..1000000) - 累積抽獎次數
+    //   - prizes: map (required, keys: p1, p2, p3, p4) - 四大獎項設定與庫存（含選填 enabled: bool，未設定時預設啟用）
     //   - consolation: map (required, keys: id, badge, name, giftName, desc) - 暖心祝福禮
     //   - createdAt: timestamp (required, immutable) - 建立時間
     //   - updatedAt: timestamp (required) - 最後更新時間
     //
-    // Collection: clinics/{clinicId}/claims/{claimId}
+    // ---------------------------------------------------------------
+    // Collection A2: clinics/{clinicId}/claims/{claimId}（《聖誕好運派對》領獎憑證）
     // Document ID: 領獎編號（格式 XMAS-XXXXXX）
     // Fields:
     //   - claimId: string (required, immutable, == claimId)
@@ -40,10 +49,30 @@ service cloud.firestore {
     //   - prizeName: string (required, immutable, 1..60 chars)
     //   - giftName: string (required, immutable, 1..100 chars)
     //   - prizeDesc: string (required, immutable, 0..200 chars)
-    //   - isConsolation: bool (required, immutable)
+    //   - isConsolation: bool (required, immutable, == (prizeId == 'consolation'))
     //   - status: string (required, 'unclaimed' | 'redeemed') - 核銷狀態（單向不可逆）
     //   - drawnDate: string (required, immutable, YYYY-MM-DD) - 抽獎日期
-    //   - drawnAt: timestamp (required, immutable, == request.time on create)
+    //   - drawnAt: timestamp (required, immutable, == request.time on player create)
+    //   - redeemedAt: timestamp or null (required) - 核銷時間
+    //   - redeemedNote: string (required, 0..50 chars) - 核銷備註
+    //
+    // ---------------------------------------------------------------
+    // Collection B2: star_clinics/{clinicId}/claims/{claimId}（《聖誕星星躲貓貓》領獎憑證）
+    // Document ID: 領獎編號（格式 STAR-XXXXXX）
+    // Fields:
+    //   - claimId: string (required, immutable, == claimId)
+    //   - clinicId: string (required, immutable, == clinicId)
+    //   - clinicName: string (required, immutable, 1..60 chars)
+    //   - starsFound: int (required, immutable, 1..10) - 玩家找到的星星數量
+    //   - prizeId: string (required, immutable, 'p1'|'p2'|'p3'|'p4'|'consolation')
+    //   - prizeBadge: string (required, immutable, 0..20 chars)
+    //   - prizeName: string (required, immutable, 1..60 chars)
+    //   - giftName: string (required, immutable, 1..100 chars)
+    //   - prizeDesc: string (required, immutable, 0..200 chars)
+    //   - isConsolation: bool (required, immutable, == (prizeId == 'consolation'))
+    //   - status: string (required, 'unclaimed' | 'redeemed') - 核銷狀態（單向不可逆）
+    //   - drawnDate: string (required, immutable, YYYY-MM-DD) - 抽獎日期
+    //   - drawnAt: timestamp (required, immutable, == request.time on player create)
     //   - redeemedAt: timestamp or null (required) - 核銷時間
     //   - redeemedNote: string (required, 0..50 chars) - 核銷備註
     //
@@ -67,7 +96,7 @@ service cloud.firestore {
              request.auth.token.email.size() > 0;
     }
 
-    // 驗證字串型別與長度範圍（防止 1MB 超大字串攻擊）
+    // 驗證字串型別與長度範圍（防止 1MB 超大字串攻擊 / DoS）
     function isValidString(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
@@ -101,7 +130,7 @@ service cloud.firestore {
     // Domain Validators / 資料結構驗證函式（create 與 update 皆須通過）
     // ===============================================================
 
-    // 驗證單一獎項物件（p1 ~ p4）的欄位與型別
+    // 驗證單一獎項物件（p1 ~ p4）的欄位、型別與數值範圍
     function isValidPrize(prize, expectedId) {
       return prize is map &&
              prize.keys().hasAll([
@@ -112,7 +141,7 @@ service cloud.firestore {
              prize.keys().hasOnly([
                'id', 'order', 'badge', 'name', 'giftName', 'desc',
                'total', 'remaining', 'weight', 'startDate', 'endDate',
-               'dailyLimit', 'allowFinalDayCatchup', 'dailyDrawn'
+               'dailyLimit', 'allowFinalDayCatchup', 'dailyDrawn', 'enabled'
              ]) &&
              prize.id == expectedId &&
              prize.order is int && prize.order >= 1 && prize.order <= 4 &&
@@ -127,7 +156,8 @@ service cloud.firestore {
              isValidOptionalDate(prize.endDate) &&
              prize.dailyLimit is int && prize.dailyLimit >= 0 && prize.dailyLimit <= 100000 &&
              prize.allowFinalDayCatchup is bool &&
-             prize.dailyDrawn is map && prize.dailyDrawn.size() <= 60;
+             prize.dailyDrawn is map && prize.dailyDrawn.size() <= 60 &&
+             (!('enabled' in prize) || prize.enabled is bool);
     }
 
     // 驗證暖心祝福禮（consolation）物件
@@ -142,7 +172,7 @@ service cloud.firestore {
              isValidString(c.desc, 0, 200);
     }
 
-    // 驗證分院主文件（clinics/{clinicId}）完整結構
+    // 驗證分院主文件完整結構（兩款遊戲共用：clinics 與 star_clinics）
     function isValidClinic(data, clinicId) {
       return clinicId.matches('^[a-z0-9-]+$') &&
              clinicId.size() >= 1 && clinicId.size() <= 64 &&
@@ -156,7 +186,7 @@ service cloud.firestore {
                'clinicId', 'clinicName', 'eventTitle', 'eventSubtitle',
                'eventPeriodText', 'eventStartAt', 'eventEndAt',
                'isPaused', 'testMode', 'deviceMode',
-               'staffPin', 'lastPrizeId', 'totalDraws', 'prizes',
+               'staffPin', 'adminPassword', 'lastPrizeId', 'totalDraws', 'prizes',
                'consolation', 'createdAt', 'updatedAt'
              ]) &&
              data.clinicId == clinicId &&
@@ -170,6 +200,7 @@ service cloud.firestore {
              data.testMode is bool &&
              data.deviceMode in ['mobile', 'tablet'] &&
              data.staffPin is string && data.staffPin.matches('^\\d{4,8}$') &&
+             (!('adminPassword' in data) || isValidString(data.adminPassword, 4, 20)) &&
              data.lastPrizeId in ['', 'p1', 'p2', 'p3', 'p4'] &&
              data.totalDraws is int && data.totalDraws >= 0 && data.totalDraws <= 1000000 &&
              data.prizes is map &&
@@ -184,11 +215,12 @@ service cloud.firestore {
              data.updatedAt is timestamp;
     }
 
-    // 驗證單一獎項在玩家抽獎時：只允許 remaining 減 1（不可為負）且 dailyDrawn 新增/更新單一日期
+    // 驗證單一獎項在玩家抽獎時：須為啟用狀態、只允許 remaining 減 1（嚴禁負庫存）且 dailyDrawn 更新單一日期
     function isValidSinglePrizeDecrement(oldPrize, newPrize) {
       let prizeDiff = newPrize.diff(oldPrize);
       let dailyDiff = newPrize.dailyDrawn.diff(oldPrize.dailyDrawn);
-      return prizeDiff.affectedKeys().hasOnly(['remaining', 'dailyDrawn']) &&
+      return (!('enabled' in oldPrize) || oldPrize.enabled == true) &&
+             prizeDiff.affectedKeys().hasOnly(['remaining', 'dailyDrawn']) &&
              oldPrize.remaining is int &&
              newPrize.remaining is int &&
              newPrize.remaining == oldPrize.remaining - 1 &&
@@ -197,7 +229,7 @@ service cloud.firestore {
              dailyDiff.removedKeys().size() == 0;
     }
 
-    // 驗證未登入玩家抽獎對分院文件的原子更新：
+    // 驗證未登入玩家抽獎對分院文件的原子更新（兩款遊戲共用）：
     // 1. 活動未暫停（isPaused == false）
     // 2. totalDraws 必須剛好 +1、updatedAt 必須為伺服器時間
     // 3. 禁止竄改任何分院設定（名稱、活動起訖時間、暗碼、模式、權重、總數、日期區間、每日上限等）
@@ -226,25 +258,11 @@ service cloud.firestore {
              );
     }
 
-    // 驗證領獎核銷憑證（clinics/{clinicId}/claims/{claimId}）完整結構
-    function isValidClaim(data, clinicId, claimId) {
-      return claimId.matches('^XMAS-[A-Z0-9]{6}$') &&
-             data.keys().hasAll([
-               'claimId', 'clinicId', 'clinicName', 'boxIndex', 'prizeId',
-               'prizeBadge', 'prizeName', 'giftName', 'prizeDesc',
-               'isConsolation', 'status', 'drawnDate', 'drawnAt',
-               'redeemedAt', 'redeemedNote'
-             ]) &&
-             data.keys().hasOnly([
-               'claimId', 'clinicId', 'clinicName', 'boxIndex', 'prizeId',
-               'prizeBadge', 'prizeName', 'giftName', 'prizeDesc',
-               'isConsolation', 'status', 'drawnDate', 'drawnAt',
-               'redeemedAt', 'redeemedNote'
-             ]) &&
-             data.claimId == claimId &&
+    // 驗證兩款遊戲領獎憑證的共通欄位型別與邏輯
+    function isValidCommonClaimFields(data, clinicId, claimId) {
+      return data.claimId == claimId &&
              data.clinicId == clinicId &&
              isValidString(data.clinicName, 1, 60) &&
-             data.boxIndex is int && data.boxIndex >= 0 && data.boxIndex <= 3 &&
              data.prizeId in ['p1', 'p2', 'p3', 'p4', 'consolation'] &&
              isValidString(data.prizeBadge, 0, 20) &&
              isValidString(data.prizeName, 1, 60) &&
@@ -262,7 +280,45 @@ service cloud.firestore {
              isValidString(data.redeemedNote, 0, 50);
     }
 
-    // 驗證未登入玩家建立領獎憑證時，與分院文件的原子交易一致性（防止偽造中獎券）
+    // 驗證第一款《聖誕好運派對》領獎憑證（XMAS-XXXXXX + boxIndex）
+    function isValidPartyClaim(data, clinicId, claimId) {
+      return claimId.matches('^XMAS-[A-Z0-9]{6}$') &&
+             data.keys().hasAll([
+               'claimId', 'clinicId', 'clinicName', 'boxIndex', 'prizeId',
+               'prizeBadge', 'prizeName', 'giftName', 'prizeDesc',
+               'isConsolation', 'status', 'drawnDate', 'drawnAt',
+               'redeemedAt', 'redeemedNote'
+             ]) &&
+             data.keys().hasOnly([
+               'claimId', 'clinicId', 'clinicName', 'boxIndex', 'prizeId',
+               'prizeBadge', 'prizeName', 'giftName', 'prizeDesc',
+               'isConsolation', 'status', 'drawnDate', 'drawnAt',
+               'redeemedAt', 'redeemedNote'
+             ]) &&
+             data.boxIndex is int && data.boxIndex >= 0 && data.boxIndex <= 3 &&
+             isValidCommonClaimFields(data, clinicId, claimId);
+    }
+
+    // 驗證第二款《聖誕星星躲貓貓》領獎憑證（STAR-XXXXXX + starsFound）
+    function isValidStarClaim(data, clinicId, claimId) {
+      return claimId.matches('^STAR-[A-Z0-9]{6}$') &&
+             data.keys().hasAll([
+               'claimId', 'clinicId', 'clinicName', 'starsFound', 'prizeId',
+               'prizeBadge', 'prizeName', 'giftName', 'prizeDesc',
+               'isConsolation', 'status', 'drawnDate', 'drawnAt',
+               'redeemedAt', 'redeemedNote'
+             ]) &&
+             data.keys().hasOnly([
+               'claimId', 'clinicId', 'clinicName', 'starsFound', 'prizeId',
+               'prizeBadge', 'prizeName', 'giftName', 'prizeDesc',
+               'isConsolation', 'status', 'drawnDate', 'drawnAt',
+               'redeemedAt', 'redeemedNote'
+             ]) &&
+             data.starsFound is int && data.starsFound >= 1 && data.starsFound <= 10 &&
+             isValidCommonClaimFields(data, clinicId, claimId);
+    }
+
+    // 驗證未登入玩家建立領獎憑證時，與所屬分院文件的原子交易一致性（get + getAfter，防止偽造中獎券）
     function isValidPlayerClaimAtomicWithClinic(clinicPath) {
       let beforeClinic = get(clinicPath).data;
       let afterClinic = getAfter(clinicPath).data;
@@ -271,21 +327,20 @@ service cloud.firestore {
       return beforeClinic.isPaused == false &&
              afterClinic.totalDraws == beforeClinic.totalDraws + 1 &&
              (
-               pid == 'consolation' ||
+               (pid == 'consolation' && afterClinic.prizes == beforeClinic.prizes) ||
                (
                  pid in ['p1', 'p2', 'p3', 'p4'] &&
+                 (!('enabled' in beforeClinic.prizes[pid]) || beforeClinic.prizes[pid].enabled == true) &&
                  afterClinic.prizes[pid].remaining == beforeClinic.prizes[pid].remaining - 1
                )
              );
     }
 
-    // 驗證未登入玩家建立領獎憑證：
-    // 1. 所屬分院必須存在且未暫停
+    // 驗證未登入玩家建立領獎憑證（兩款遊戲共用，由呼叫端傳入對應的 clinicPath）：
+    // 1. 所屬分院必須存在且未暫停（防止孤兒寫入）
     // 2. 初始狀態必須為未領取（unclaimed）、drawnAt 為伺服器時間
     // 3. 必須與分院 totalDraws +1（及實體獎項庫存 -1）在同一筆原子交易內完成
-    function isValidPlayerClaimCreate(clinicId) {
-      let clinicPath = /databases/$(database)/documents/clinics/$(clinicId);
-
+    function isValidPlayerClaimCreate(clinicPath) {
       return request.resource.data.status == 'unclaimed' &&
              request.resource.data.redeemedAt == null &&
              request.resource.data.redeemedNote == '' &&
@@ -307,12 +362,14 @@ service cloud.firestore {
     // Collection Rules / 集合權限規則
     // ===============================================================
 
-    // 1. 分院活動設定與庫存：clinics/{clinicId}
+    // ---------------------------------------------------------------
+    // 【遊戲一】聖誕好運派對：clinics/{clinicId}
+    // ---------------------------------------------------------------
     match /clinics/{clinicId} {
       // 單筆讀取：開放玩家掃描 QR Code 載入該分院活動頁
       allow get: if true;
 
-      // 清單查詢：僅限後台管理員（防止外部爬取所有分院清單與暗碼）
+      // 清單查詢：僅限後台管理員（防止外部爬取所有分院清單與核銷暗碼）
       allow list: if isAdmin();
 
       // 新增分院：僅限後台管理員，且必須符合完整資料結構
@@ -329,7 +386,7 @@ service cloud.firestore {
       // 刪除分院：僅限後台管理員
       allow delete: if isAdmin();
 
-      // 2. 領獎核銷憑證：clinics/{clinicId}/claims/{claimId}
+      // 遊戲一領獎核銷憑證：clinics/{clinicId}/claims/{claimId}（XMAS-XXXXXX）
       match /claims/{claimId} {
         // 單筆讀取：開放玩家憑自己的領獎編號查看憑證與即時核銷狀態
         allow get: if true;
@@ -337,16 +394,74 @@ service cloud.firestore {
         // 清單查詢：僅限後台管理員（防止外部爬取所有中獎紀錄）
         allow list: if isAdmin();
 
-        // 建立憑證：管理員或未登入玩家在合法抽獎交易中建立
-        allow create: if isValidClaim(request.resource.data, clinicId, claimId) &&
-                         (isAdmin() || isValidPlayerClaimCreate(clinicId));
+        // 建立憑證：管理員或未登入玩家在合法原子抽獎交易中建立
+        allow create: if isValidPartyClaim(request.resource.data, clinicId, claimId) &&
+                         (
+                           isAdmin() ||
+                           isValidPlayerClaimCreate(/databases/$(database)/documents/clinics/$(clinicId))
+                         );
 
         // 更新憑證（核銷）：
-        // - 禁止修改任何抽獎原始欄位（編號、獎項、時間等）
+        // - 禁止修改任何抽獎原始欄位（編號、禮盒、獎項、時間等）
         // - 玩家端僅允許由 unclaimed 單向轉為 redeemed
-        allow update: if isValidClaim(request.resource.data, clinicId, claimId) &&
+        allow update: if isValidPartyClaim(request.resource.data, clinicId, claimId) &&
                          areImmutableFieldsUnchanged([
                            'claimId', 'clinicId', 'clinicName', 'boxIndex',
+                           'prizeId', 'prizeBadge', 'prizeName', 'giftName',
+                           'prizeDesc', 'isConsolation', 'drawnDate', 'drawnAt'
+                         ]) &&
+                         (isAdmin() || isValidPlayerClaimRedeem());
+
+        // 刪除憑證：僅限後台管理員
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // 【遊戲二】聖誕星星躲貓貓：star_clinics/{clinicId}
+    // ---------------------------------------------------------------
+    match /star_clinics/{clinicId} {
+      // 單筆讀取：開放玩家掃描 QR Code 載入該分院活動頁
+      allow get: if true;
+
+      // 清單查詢：僅限後台管理員（防止外部爬取所有分院清單與核銷暗碼）
+      allow list: if isAdmin();
+
+      // 新增分院：僅限後台管理員，且必須符合完整資料結構
+      allow create: if isAdmin() &&
+                       isValidClinic(request.resource.data, clinicId);
+
+      // 更新分院：
+      // - 管理員可調整庫存、權重、暫停開關、暗碼等（不得修改 clinicId 與 createdAt）
+      // - 未登入玩家僅能在抽獎交易中，依嚴格規則遞增 totalDraws 與單一獎項扣庫存
+      allow update: if isValidClinic(request.resource.data, clinicId) &&
+                       areImmutableFieldsUnchanged(['clinicId', 'createdAt']) &&
+                       (isAdmin() || isValidPlayerClinicUpdate());
+
+      // 刪除分院：僅限後台管理員
+      allow delete: if isAdmin();
+
+      // 遊戲二領獎核銷憑證：star_clinics/{clinicId}/claims/{claimId}（STAR-XXXXXX）
+      match /claims/{claimId} {
+        // 單筆讀取：開放玩家憑自己的領獎編號查看憑證與即時核銷狀態
+        allow get: if true;
+
+        // 清單查詢：僅限後台管理員（防止外部爬取所有中獎紀錄）
+        allow list: if isAdmin();
+
+        // 建立憑證：管理員或未登入玩家在合法原子抽獎交易中建立
+        allow create: if isValidStarClaim(request.resource.data, clinicId, claimId) &&
+                         (
+                           isAdmin() ||
+                           isValidPlayerClaimCreate(/databases/$(database)/documents/star_clinics/$(clinicId))
+                         );
+
+        // 更新憑證（核銷）：
+        // - 禁止修改任何抽獎原始欄位（編號、找到星星數、獎項、時間等）
+        // - 玩家端僅允許由 unclaimed 單向轉為 redeemed
+        allow update: if isValidStarClaim(request.resource.data, clinicId, claimId) &&
+                         areImmutableFieldsUnchanged([
+                           'claimId', 'clinicId', 'clinicName', 'starsFound',
                            'prizeId', 'prizeBadge', 'prizeName', 'giftName',
                            'prizeDesc', 'isConsolation', 'drawnDate', 'drawnAt'
                          ]) &&

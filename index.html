@@ -218,11 +218,12 @@
     </section>
   </div>
 
-  <!-- 原生 <dialog>：活動好禮海報預覽（不塞在主畫面破壞遊戲感） -->
+  <!-- 原生 <dialog>：活動好禮預覽（標準 4 項顯示總海報；客製 2~3 項自動切換本院專屬禮品卡） -->
   <dialog id="prizes-dialog" class="poster-dialog" closedby="any" aria-labelledby="prizes-dialog-title">
     <div class="dialog-body">
       <h1 id="prizes-dialog-title" class="dialog-title">🎁 歲末感恩精選好禮</h1>
-      <img src="./assets/prizes-poster.png" alt="長青牙醫聯盟歲末感恩好禮祭贈品說明" class="poster-img">
+      <img id="prizes-poster-img" src="./assets/prizes-poster.png" alt="長青牙醫聯盟歲末感恩好禮祭贈品說明" class="poster-img">
+      <div id="prizes-custom-showcase" class="custom-prizes-showcase" hidden></div>
       <div class="dialog-actions">
         <button type="button" id="btn-close-prizes" class="btn btn-primary btn-sm">返回遊戲</button>
       </div>
@@ -258,6 +259,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="./js/game-app.js?v=20261204b"></script>
+  <script type="module" src="./js/game-app.js?v=20261206a"></script>
 </body>
 </html>

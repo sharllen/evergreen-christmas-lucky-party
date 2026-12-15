@@ -6,7 +6,9 @@ import {
   formatTaipeiDateTime,
   isPreLaunchTestPeriod,
   getEventScheduleStatus,
-  formatScheduleLabel
+  formatScheduleLabel,
+  getEnabledPrizes,
+  isStandardFourPrizes
 } from "./lottery-engine.js";
 
 // 取得網址上的 ?clinic=分院代碼（預設 evergreen-demo）
@@ -74,6 +76,9 @@ const btnRevealTestRetry = document.getElementById("btn-reveal-test-retry");
 const liveClockEl = document.getElementById("live-clock");
 
 const prizesDialog = document.getElementById("prizes-dialog");
+const prizesDialogTitle = document.getElementById("prizes-dialog-title");
+const prizesPosterImg = document.getElementById("prizes-poster-img");
+const prizesCustomShowcase = document.getElementById("prizes-custom-showcase");
 const btnShowPrizes = document.getElementById("btn-show-prizes");
 const btnClosePrizes = document.getElementById("btn-close-prizes");
 
@@ -465,8 +470,89 @@ btnUnboxTap.addEventListener("click", async () => {
   }
 });
 
-// --- 活動好禮海報彈窗 ---
-btnShowPrizes.addEventListener("click", () => prizesDialog.showModal());
+// --- 活動好禮智慧彈窗（標準 4 項顯示總海報；客製 2~3 項顯示本院專屬禮品卡） ---
+function renderPrizesDialog(clinic) {
+  if (!prizesPosterImg || !prizesCustomShowcase) return;
+
+  if (!clinic || isStandardFourPrizes(clinic)) {
+    if (prizesDialogTitle) prizesDialogTitle.textContent = "🎁 歲末感恩精選好禮";
+    prizesPosterImg.hidden = false;
+    prizesCustomShowcase.hidden = true;
+    return;
+  }
+
+  if (prizesDialogTitle) prizesDialogTitle.textContent = "🎁 本院專屬聖誕好禮";
+  prizesPosterImg.hidden = true;
+  prizesCustomShowcase.hidden = false;
+  prizesCustomShowcase.innerHTML = "";
+
+  const sub = document.createElement("p");
+  sub.className = "custom-prizes-subtitle";
+  sub.textContent = `🎄 ${clinic.clinicName || clinicId}・歲末感恩精選贈品`;
+  prizesCustomShowcase.appendChild(sub);
+
+  const enabledPrizes = getEnabledPrizes(clinic);
+  if (enabledPrizes.length === 0) {
+    const emptyNote = document.createElement("p");
+    emptyNote.className = "custom-prizes-note";
+    emptyNote.textContent = "本院提供歲末暖心祝福禮，祝您聖誕快樂・微笑迎新歲！";
+    prizesCustomShowcase.appendChild(emptyNote);
+    return;
+  }
+
+  for (const p of enabledPrizes) {
+    const card = document.createElement("div");
+    card.className = "custom-prize-card";
+
+    const thumb = document.createElement("div");
+    thumb.className = "custom-prize-thumb";
+    const imgSrc = PRIZE_IMAGES[p.id];
+    if (imgSrc) {
+      const img = document.createElement("img");
+      img.src = imgSrc;
+      img.alt = p.giftName || p.name || "活動贈品";
+      thumb.appendChild(img);
+    } else {
+      thumb.textContent = "🎁";
+    }
+
+    const info = document.createElement("div");
+    info.className = "custom-prize-info";
+
+    const nameEl = document.createElement("h2");
+    nameEl.className = "custom-prize-name";
+    nameEl.textContent = p.name || "";
+    info.appendChild(nameEl);
+
+    if (p.giftName) {
+      const giftEl = document.createElement("p");
+      giftEl.className = "custom-prize-gift";
+      giftEl.textContent = p.giftName;
+      info.appendChild(giftEl);
+    }
+
+    if (p.desc) {
+      const descEl = document.createElement("p");
+      descEl.className = "custom-prize-desc";
+      descEl.textContent = p.desc;
+      info.appendChild(descEl);
+    }
+
+    card.appendChild(thumb);
+    card.appendChild(info);
+    prizesCustomShowcase.appendChild(card);
+  }
+
+  const note = document.createElement("p");
+  note.className = "custom-prizes-note";
+  note.textContent = "✨ 贈品數量有限，送完將致贈「歲末暖心祝福禮」";
+  prizesCustomShowcase.appendChild(note);
+}
+
+btnShowPrizes.addEventListener("click", () => {
+  renderPrizesDialog(currentClinic);
+  prizesDialog.showModal();
+});
 btnClosePrizes.addEventListener("click", () => prizesDialog.close());
 
 // --- 工作人員核銷對話框 ---

@@ -734,7 +734,7 @@ body.game-page {
   margin: 0.5rem 0 0;
 }
 
-/* 海報彈窗樣式 */
+/* 海報與分院專屬禮品展示卡彈窗樣式 */
 .poster-dialog {
   max-width: min(94vw, 520px);
 }
@@ -744,6 +744,105 @@ body.game-page {
   height: auto;
   display: block;
   border-radius: 14px;
+}
+
+.poster-img[hidden],
+.custom-prizes-showcase[hidden] {
+  display: none;
+}
+
+.custom-prizes-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin-top: 0.25rem;
+}
+
+.custom-prizes-subtitle {
+  margin: 0 0 0.1rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #1e563f;
+  text-align: center;
+  background: #f4efe4;
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+}
+
+.custom-prize-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.78rem;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffdf8 0%, #fdf4e4 100%);
+  border: 1.5px solid #ead09a;
+  box-shadow: 0 6px 16px rgba(120, 62, 22, 0.08);
+  text-align: left;
+}
+
+.custom-prize-thumb {
+  flex: 0 0 78px;
+  width: 78px;
+  height: 78px;
+  border-radius: 14px;
+  background: #fff;
+  border: 2px solid #f0c975;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.custom-prize-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.custom-prize-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.custom-prize-name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #8f1422;
+  line-height: 1.25;
+}
+
+.custom-prize-gift {
+  margin: 0.18rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #1e563f;
+  line-height: 1.3;
+}
+
+.custom-prize-desc {
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  color: #6b574e;
+  line-height: 1.4;
+}
+
+.custom-prizes-note {
+  margin: 0.15rem 0 0;
+  font-size: 0.76rem;
+  color: #7c685e;
+  text-align: center;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 /* 動畫定義 */

@@ -102,6 +102,16 @@ body.admin-page {
   min-width: 180px;
 }
 
+.locked-clinic-pill {
+  flex: 1 1 220px;
+  padding: 0.62rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: #f4efe6;
+  border: 1.5px solid #dfd2c2;
+  font-weight: 800;
+  color: var(--evergreen);
+}
+
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
@@ -340,4 +350,189 @@ body.admin-page {
 
 .toast.show {
   opacity: 1;
+}
+
+/* 客製化獎項卡片與啟用開關 */
+.prize-admin-card.is-disabled {
+  opacity: 0.62;
+  background: #f5f3f0;
+  border-style: dashed;
+  border-color: #d6cbc0;
+}
+
+.prize-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.prize-enable-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--evergreen);
+  cursor: pointer;
+  padding: 0.25rem 0;
+}
+
+.prize-enable-label input[type="checkbox"] {
+  accent-color: var(--evergreen);
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  cursor: pointer;
+}
+
+.prize-enable-label input[type="checkbox"]:focus-visible {
+  outline: 3px solid var(--crimson);
+  outline-offset: 2px;
+}
+
+.prize-edit-details {
+  border-top: 1px dashed #e6dacb;
+  padding-top: 0.5rem;
+  margin-top: 0.15rem;
+}
+
+.prize-edit-details summary {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--evergreen);
+  cursor: pointer;
+  padding: 0.25rem 0;
+  user-select: none;
+}
+
+.prize-edit-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+}
+
+.prize-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.prize-field label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.prize-field input {
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  border: 1.5px solid #d8cbbe;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  background: #fff;
+}
+
+.prize-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+/* 新增分院：獎項方案選擇區 */
+.prize-preset-group {
+  border: 1.5px solid #e6dacb;
+  border-radius: var(--radius-md);
+  padding: 0.75rem 0.85rem;
+  margin: 0 0 0.9rem;
+  background: #fffdf9;
+}
+
+.prize-preset-group legend {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--evergreen);
+  padding: 0 0.35rem;
+}
+
+.preset-radio-row {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.7rem;
+}
+
+.preset-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.4rem 0.7rem;
+  border: 1.5px solid #dfd3c5;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.preset-option input[type="radio"] {
+  accent-color: var(--evergreen);
+  margin: 0;
+}
+
+.new-prize-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.new-prize-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.42rem 0.55rem;
+  border-radius: 10px;
+  background: #faf6ef;
+  border: 1px solid #ede3d6;
+}
+
+.new-prize-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  cursor: pointer;
+  flex: 1;
+}
+
+.new-prize-check-label input[type="checkbox"] {
+  accent-color: var(--evergreen);
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+}
+
+.new-prize-check-label small {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.new-prize-qty {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
 }

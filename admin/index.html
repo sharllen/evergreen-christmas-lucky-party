@@ -15,21 +15,21 @@
     <!-- 登入驗證區 -->
     <section id="login-section" class="card login-card">
       <div style="text-align:center; margin-bottom:1.1rem;">
-        <div class="badge badge-active" style="margin-bottom:0.5rem;">🎄 長青牙醫聯盟</div>
-        <h1 style="margin:0; font-size:1.4rem; color:var(--evergreen);">聖誕好運派對・管理者後台</h1>
-        <p style="margin:0.35rem 0 0; font-size:0.86rem; color:var(--ink-muted);">管理各分院庫存、機率規則、QR Code 與領獎核銷</p>
+        <div id="login-badge" class="badge badge-active" style="margin-bottom:0.5rem;">🎄 長青牙醫聯盟</div>
+        <h1 id="login-title" style="margin:0; font-size:1.4rem; color:var(--evergreen);">聖誕好運派對・管理者後台</h1>
+        <p id="login-subtitle" style="margin:0.35rem 0 0; font-size:0.86rem; color:var(--ink-muted);">管理各分院庫存、機率規則、QR Code 與領獎核銷</p>
       </div>
 
-      <!-- 測試模式快速密碼登入（方便目前測試階段直接使用） -->
+      <!-- 測試模式快速密碼登入（總部／各分院專屬後台通用） -->
       <form id="passcode-login-form">
         <div class="form-group">
-          <label for="quick-passcode">快速管理密碼（測試階段適用，預設 2026）</label>
+          <label id="quick-passcode-label" for="quick-passcode">快速管理密碼（測試階段適用，預設 2026）</label>
           <input id="quick-passcode" class="form-control" type="password" autocomplete="current-password" placeholder="請輸入管理密碼" required>
         </div>
         <button type="submit" class="btn btn-green" style="width:100%;">🔓 進入管理者後台</button>
       </form>
 
-      <div class="divider-or">正式上線後請改用管理員帳號登入</div>
+      <div id="firebase-login-divider" class="divider-or">正式上線後請改用管理員帳號登入</div>
 
       <!-- 正式上線版：Firebase Auth Email / 密碼登入 -->
       <form id="firebase-login-form">
@@ -63,14 +63,16 @@
       <!-- 分院選擇列 -->
       <section class="card">
         <div class="card-header">
-          <h2>🏥 選擇管理分院</h2>
+          <h2 id="clinic-selector-title">🏥 選擇管理分院</h2>
           <span id="clinic-status-badge" class="badge badge-active">活動進行中</span>
         </div>
         <div class="clinic-bar">
           <label for="clinic-select" class="sr-only">選擇分院</label>
           <select id="clinic-select" class="form-control clinic-select"></select>
+          <div id="locked-clinic-display" class="locked-clinic-pill" hidden>—</div>
           <a id="btn-preview-game" href="../" target="_blank" rel="noopener" class="btn btn-green btn-sm">🎮 開啟本分院抽獎頁</a>
           <button type="button" id="btn-open-qr" class="btn btn-ghost btn-sm">📱 專屬網址與 QR Code</button>
+          <button type="button" id="btn-copy-clinic-admin" class="btn btn-ghost btn-sm">🔑 複製分院後台網址</button>
         </div>
       </section>
 
@@ -131,6 +133,15 @@
             </div>
           </div>
 
+          <div class="control-tile">
+            <strong>🔑 本分院專屬後台登入密碼</strong>
+            <span style="font-size:0.82rem; color:var(--ink-muted);">分院開啟自家專屬後台（?clinic=代碼）時使用的獨立密碼（4–20 字）。</span>
+            <div style="display:flex; gap:0.45rem;">
+              <input id="clinic-admin-pw-setting" class="form-control" type="text" maxlength="20" placeholder="2026">
+              <button type="button" id="btn-save-clinic-pw" class="btn btn-green btn-sm">儲存</button>
+            </div>
+          </div>
+
           <div class="control-tile" style="grid-column: 1 / -1;">
             <strong>📅 抽獎日期與時間設定（台灣時間）</strong>
             <span style="font-size:0.82rem; color:var(--ink-muted);">設定後，未到開始時間或超過結束時間將自動鎖定抽獎（留空表示不限時間；開啟測試模式可提前測試）。</span>
@@ -153,11 +164,14 @@
         </div>
       </section>
 
-      <!-- 各獎項庫存與機率設定 -->
+      <!-- 各獎項啟用、內容與庫存設定 -->
       <section class="card">
         <div class="card-header">
-          <h2>🎁 各獎項即時庫存與機率設定</h2>
-          <span style="font-size:0.82rem; color:var(--ink-muted);">系統自動防連抽同獎項；全數抽完自動降級為「歲末暖心祝福禮」</span>
+          <div>
+            <h2>🎁 各獎項啟用、內容與庫存設定</h2>
+            <span style="font-size:0.82rem; color:var(--ink-muted);">可自由開關各獎項（支援 2～4 項）與自訂名稱說明；全數抽完自動降級為「歲末暖心祝福禮」</span>
+          </div>
+          <span id="prize-mode-summary" class="badge badge-active">載入中...</span>
         </div>
         <div id="prize-admin-grid" class="prize-admin-grid"></div>
       </section>
@@ -201,7 +215,7 @@
     <div class="dialog-body">
       <h1 id="add-clinic-title" class="dialog-title">🏥 新增聯盟分院</h1>
       <p style="margin:0 0 0.9rem; font-size:0.86rem; color:var(--ink-muted);">
-        新分院將自動建立獨立網址與獨立 66 份聖誕好禮庫存（3 / 8 / 20 / 35）。
+        新分院將自動建立獨立網址與獨立庫存，可依診所需求選擇 4 項或 2 項獎品配置。
       </p>
       <form id="add-clinic-form">
         <div class="form-group">
@@ -210,8 +224,63 @@
         </div>
         <div class="form-group">
           <label for="new-clinic-id">分院網址代碼（限英文小寫、數字、連字號，例如：taipei）</label>
-          <input id="new-clinic-id" class="form-control" type="text" required pattern="[a-z0-9-]+" placeholder="例如：taipei 或 evergreen-01">
+          <input id="new-clinic-id" class="form-control" type="text" required pattern="[a-z0-9\-]+" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="例如：taipei 或 evergreen-01">
         </div>
+        <fieldset class="prize-preset-group">
+          <legend>🎁 選擇本分院啟用獎項與份數（建立後仍可修改名稱與規則）</legend>
+          <div class="preset-radio-row">
+            <label class="preset-option">
+              <input type="radio" name="prize-preset" value="standard4" checked>
+              <span>標準 4 項（66 份）</span>
+            </label>
+            <label class="preset-option">
+              <input type="radio" name="prize-preset" value="compact2">
+              <span>精簡 2 項（清新＋微笑）</span>
+            </label>
+          </div>
+          <div class="new-prize-list">
+            <div class="new-prize-row">
+              <label class="new-prize-check-label">
+                <input type="checkbox" class="js-new-prize-check" data-pid="p1" checked>
+                <span><strong>聖誕驚喜獎</strong> <small>DermaFarm 奢華保養旅行組</small></span>
+              </label>
+              <div class="new-prize-qty">
+                <input type="number" min="0" max="100000" class="stock-input js-new-prize-total" data-pid="p1" value="3" aria-label="聖誕驚喜獎總份數">
+                <span>份</span>
+              </div>
+            </div>
+            <div class="new-prize-row">
+              <label class="new-prize-check-label">
+                <input type="checkbox" class="js-new-prize-check" data-pid="p2" checked>
+                <span><strong>玫好寵愛獎</strong> <small>DermaFarm 香氛身體保養禮盒</small></span>
+              </label>
+              <div class="new-prize-qty">
+                <input type="number" min="0" max="100000" class="stock-input js-new-prize-total" data-pid="p2" value="8" aria-label="玫好寵愛獎總份數">
+                <span>份</span>
+              </div>
+            </div>
+            <div class="new-prize-row">
+              <label class="new-prize-check-label">
+                <input type="checkbox" class="js-new-prize-check" data-pid="p3" checked>
+                <span><strong>清新隨行獎</strong> <small>白人旅行組超值套裝</small></span>
+              </label>
+              <div class="new-prize-qty">
+                <input type="number" min="0" max="100000" class="stock-input js-new-prize-total" data-pid="p3" value="20" aria-label="清新隨行獎總份數">
+                <span>份</span>
+              </div>
+            </div>
+            <div class="new-prize-row">
+              <label class="new-prize-check-label">
+                <input type="checkbox" class="js-new-prize-check" data-pid="p4" checked>
+                <span><strong>微笑陪伴獎</strong> <small>微笑帆布袋</small></span>
+              </label>
+              <div class="new-prize-qty">
+                <input type="number" min="0" max="100000" class="stock-input js-new-prize-total" data-pid="p4" value="35" aria-label="微笑陪伴獎總份數">
+                <span>份</span>
+              </div>
+            </div>
+          </div>
+        </fieldset>
         <div class="dialog-actions">
           <button type="button" id="btn-cancel-add-clinic" class="btn btn-ghost">取消</button>
           <button type="submit" class="btn btn-green">建立分院</button>
@@ -241,6 +310,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="../js/admin-app.js?v=20261204b"></script>
+  <script type="module" src="../js/admin-app.js?v=20261214a"></script>
 </body>
 </html>
