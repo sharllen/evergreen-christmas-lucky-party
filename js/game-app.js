@@ -58,6 +58,21 @@ const PRIZE_IMAGES = {
   p4: "./assets/prize-p4.png"
 };
 
+// 單一分院專屬贈品圖片覆寫（不影響其他分院原本的贈品圖）
+const CLINIC_PRIZE_IMAGE_OVERRIDES = {
+  "eg-01": {
+    p1: "./assets/prize-eg01-fragrance.jpg"
+  }
+};
+
+function getPrizeImageSrc(prizeId) {
+  const clinicOverrides = CLINIC_PRIZE_IMAGE_OVERRIDES[clinicId];
+  if (clinicOverrides && clinicOverrides[prizeId]) {
+    return clinicOverrides[prizeId];
+  }
+  return PRIZE_IMAGES[prizeId] || "";
+}
+
 const revealCard = document.getElementById("reveal-card");
 const vBadge = document.getElementById("v-badge");
 const vPrizeImg = document.getElementById("v-prize-img");
@@ -303,7 +318,7 @@ function renderVoucher(claim) {
   const isRedeemed = claim.status === "redeemed";
   revealCard.classList.toggle("redeemed", isRedeemed);
 
-  const imgSrc = PRIZE_IMAGES[claim.prizeId];
+  const imgSrc = getPrizeImageSrc(claim.prizeId);
   if (imgSrc) {
     vPrizeImg.src = imgSrc;
     vPrizeImg.alt = claim.giftName || claim.prizeName || "中獎贈品";
@@ -506,7 +521,7 @@ function renderPrizesDialog(clinic) {
 
     const thumb = document.createElement("div");
     thumb.className = "custom-prize-thumb";
-    const imgSrc = PRIZE_IMAGES[p.id];
+    const imgSrc = getPrizeImageSrc(p.id);
     if (imgSrc) {
       const img = document.createElement("img");
       img.src = imgSrc;
